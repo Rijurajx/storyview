@@ -1,0 +1,36 @@
+{
+  "name": "river-mobile",
+  "main": "index.ts",
+  "private": true,
+  "scripts": {
+    "start": "EXPO_NO_TELEMETRY=1 expo start --offline"
+  },
+  "dependencies": {
+    "@expo-google-fonts/caveat": "0.4.2",
+    "@expo-google-fonts/lora": "^0.4.0",
+    "@noble/hashes": "2.0.1",
+    "@react-native-community/slider": "5.2.1",
+    "buffer": "6.0.3",
+    "expo": "58.1.5",
+    "expo-audio": "58.0.12",
+    "expo-build-properties": "58.0.12",
+    "expo-camera": "58.0.15",
+    "expo-crypto": "58.0.9",
+    "expo-document-picker": "58.0.5",
+    "expo-file-system": "58.0.18",
+    "expo-font": "58.0.12",
+    "expo-image-manipulator": "58.0.16",
+    "expo-image-picker": "58.0.10",
+    "expo-location": "58.0.24",
+    "expo-sqlite": "58.0.20",
+    "expo-system-ui": "58.0.7",
+    "expo-video": "58.0.14",
+    "llama.rn": "0.13.1",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-webview": "14.0.1",
+    "whisper.rn": "0.7.4"
+  }
+}

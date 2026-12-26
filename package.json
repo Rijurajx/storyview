@@ -1,0 +1,23 @@
+{
+  "name": "storyview",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "web": "npm run dev -w apps/web",
+    "mobile": "npm start -w apps/mobile",
+    "build": "npm run build -w apps/web",
+    "check": "tsc -p apps/mobile && tsc -p apps/web",
+    "test": "node --test tests/*.test.mjs",
+    "browser": "node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19.3",
+    "@types/react-dom": "^19",
+    "typescript": "~5.9.3",
+    "playwright": "1.66.0",
+    "prettier": "^3.6"
+  }
+}

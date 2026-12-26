@@ -1,0 +1,31 @@
+# Asset register
+
+The four PNGs under references are supplied design mockups for internal guidance. The depicted people, names, memories and song titles are examples. No audio, model weights, production photography or font files are supplied.
+
+For each shipping asset record path, creator, source, rights or licence, attribution, modifications, file size, offline availability and fallback. Include fonts, photographs, ambient loops, effects, illustrative voice recordings and downloadable models. Use original or properly licensed materials. Keep private and demo content separate.
+
+## Local first slice · 25 December 2026
+
+- apps/web/public/2012.jpg (571412 bytes) and 2026.jpg (600988 bytes). Generated for Storyview using OpenAI image generation from text, converted to JPEG quality 89. Fictional river scenes, no mockup pixels. Local after site load. Semantic scene description, time labels and warm background survive image failure. Review output rights and likenesses before distribution.
+- apps/web/public/Lora_400Regular.ttf and Lora_400Regular_Italic.ttf (131 and 136 KiB). Unmodified Lora Project Authors via @expo-google-fonts/lora 0.4.2. Mobile bundles the same two files through Metro. SIL OFL 1.1 in apps/web/public/Lora-license.txt. System fallbacks. Include licence in mobile distribution notices before release.
+- apps/mobile/assets and apps/web/public contain identical river.wav (517 KiB) and drop.wav (12 KiB). Original Storyview procedural water noise and droplet by Codex, source scripts/water.py. No third-party samples. Bundled on mobile, local site assets on web. Optional with silent fallback.
+- Inline mark, envelope, threads and fireflies drawn in source for Storyview. Sample text in packages/demo is fictional. docs/evidence contains test captures only. No external music files.
+
+## Reference 02 artwork · 25 December 2026
+Generated from the supplied board and letter reference using OpenAI image generation. These are fictional illustrations with photographic styling. Review reference and derivative rights before release. The supplied PNG stays in docs. No controls are baked into app backgrounds.
+
+Files in apps/web/public/river, with the image set copied to apps/mobile/assets/river for Metro. The web uses the postmarked postcard. Mobile private letters use the blank paper. JPEGs split and encoded with Sharp, PNGs extracted with alpha. Approximate sizes in KiB.
+
+- day.jpg and night.jpg 148 each. Split the two river plates and aligned the shoreline. The night sky and water use separate scaling.
+- boat.jpg 92, ferry.jpg 148, hands.jpg 112, bench.jpg 184. Four independent crops from a contact sheet.
+- tape.png 92, paper.png 216, vinyl.png 196, envelope.png 200. Four objects cut from the transparent asset sheet. Decorative materials, paired with live text or accessible object names.
+- postcard.jpg 392. Trimmed blank stationery with a fictional postmark. Browser canvas export includes the locally entered text.
+- hand.ttf 252. Caveat Medium via @expo-google-fonts/caveat 0.4.2, unmodified, Copyright 2014 The Caveat Project Authors. SIL OFL 1.1 in Caveat-license.txt. Native imports the installed TTF. Include notices before release. Fallback system text if font loading fails.
+
+Web items load from the same origin. Mobile display assets are bundled offline. These assets need no third-party playback. Native playback of user-selected media and optional online provider links is described in ARCHITECTURE.md.
+
+### Firefly · 25 December 2026
+Optional model, never bundled. [Qwen2.5 0.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) by Qwen, [GGUF quantization by bartowski](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/tree/41ba88dbac95fed2528c92514c131d73eb5a174b), Apache 2.0 per repository metadata. See Firefly.tsx for exact file and expected LFS SHA-256. Downloaded from Hugging Face on request, used locally and removable. Manual writing remains available. Before release review distribution notices for the runtime and model and evaluate quality and memory on target devices.
+
+### Additional local models · 26 December 2026
+[SmolVLM 256M Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct) by Hugging Face, [ggml-org Q8_0 weights and projection](https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/tree/b9e4379657e1450d04d02eec8e345667265b0a00) and [Whisper tiny multilingual](https://github.com/openai/whisper) by OpenAI, [ggerganov Q8_0](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1). Exact sizes and SHA-256 in LocalAI.tsx, now also the source of the Firefly pin. Downloads only. Check upstream licences, notices and commercial distribution requirements for models and native runtimes before release. No new music. QA speech uses a synthetic sentence and fictional local visuals.
