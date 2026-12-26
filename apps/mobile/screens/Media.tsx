@@ -3,7 +3,9 @@ import { FlatList, Text, View, useWindowDimensions } from "react-native";
 import { Bubble, Copy, Dots, Way, toast, useLook } from "../kit";
 import { Print, Record } from "../Materials";
 import { Page, useHere, useNav } from "../nav";
-import { Playback, OnlineSong } from "../Playback";
+import { Playback } from "../Playback";
+import { playlist, tracks } from "../context";
+import { listen } from "./sound";
 import { Capture } from "../Capture";
 import { files, photo } from "../library";
 import * as store from "../store";
@@ -34,6 +36,9 @@ export function Media({ memory, part }: { memory: number; part: number }) {
   const at = found < 0 ? Math.min(first.current, items.length - 1) : found;
   const item = items[at];
   if (!item) return null;
+  const song = tracks(db, { part: item.id }).find(
+    (t) => t.url || t.path !== item.path,
+  );
   return (
     <Page menu={() => partMenu(nav, item, all, all.indexOf(item))}>
       <FlatList
@@ -100,18 +105,28 @@ export function Media({ memory, part }: { memory: number; part: number }) {
       />
       <Way
         icon="song"
-        label={item.song || "Give it a song"}
-        detail={item.song ? "The song for this moment" : null}
+        label={song?.title || "Give it a song"}
+        detail={song ? "Play the song for this moment" : null}
+        end={song ? "play" : "next"}
         press={() =>
-          item.url
-            ? nav.go("online", { title: item.song!, url: item.url })
+          song
+            ? listen(
+                nav,
+                playlist(tracks(db, { memory })),
+                song.key,
+                !song.path,
+              )
             : nav.go("song", { table: "parts", id: item.id })
         }
       />
     </Page>
   );
 }
-function PlaybackHere({ part }: { part: Pick<store.Part, "kind" | "path"> }) {
+function PlaybackHere({
+  part,
+}: {
+  part: Pick<store.Part, "kind" | "path"> & Partial<store.Part>;
+}) {
   const { settings, p } = useLook();
   return (
     <Playback
@@ -122,17 +137,6 @@ function PlaybackHere({ part }: { part: Pick<store.Part, "kind" | "path"> }) {
         settingsChange.run({ muted: false, master: settings.master || 65 })
       }
     />
-  );
-}
-export function Online({ title, url }: { title: string; url: string }) {
-  const { p } = useLook();
-  return (
-    <Page title={title}>
-      <View style={{ alignItems: "center", paddingVertical: 10 }}>
-        <Record size={150} />
-      </View>
-      <OnlineSong p={p} url={url} />
-    </Page>
   );
 }
 export function CapturePage({

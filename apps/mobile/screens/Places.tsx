@@ -194,8 +194,8 @@ export function PlacePage({ id }: { id: number }) {
       {entries.length > 0 && (
         <Way
           icon="spark"
-          label={"Talk to " + place.name}
-          detail="An imagined voice, on this phone only"
+          label={"Talk about " + place.name}
+          detail="With Firefly, on this phone"
           press={() =>
             nav.go("firefly", {
               subject: {

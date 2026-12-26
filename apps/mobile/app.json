@@ -78,7 +78,7 @@
         {
           "microphonePermission": "Record sound for the video or voice note you choose to make.",
           "recordAudioAndroid": true,
-          "enableBackgroundPlayback": false,
+          "enableBackgroundPlayback": true,
           "enableBackgroundRecording": false
         }
       ],

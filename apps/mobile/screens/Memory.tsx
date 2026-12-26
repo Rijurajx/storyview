@@ -22,14 +22,16 @@ import { Icon } from "../icons";
 import { Print, Record, SamplePhoto, Stationery } from "../Materials";
 import { Page, useNav } from "../nav";
 import { files, photo } from "../library";
+import { playlist, tracks, type Track } from "../context";
 import * as store from "../store";
+import { listen } from "./sound";
 import { seasonIcon, tint } from "./parts";
 import { farewell, thread, threadMenu } from "./Board";
 
 const kinds: Record<string, string> = {
   video: "Video",
   voice: "Voice note",
-  audio: "A song from your files",
+  audio: "A song or recording",
   photo: "Photo",
   note: "Words",
   letter: "Letter",
@@ -57,6 +59,8 @@ export function Memory({ id }: { id: number }) {
     "SELECT a,b,note FROM threads WHERE a=?1 OR b=?1",
     id,
   );
+  const songs = playlist(tracks(db, { memory: id }));
+  const own = tracks(db, { memory: id }).find((t) => !t.part);
   const at = shelf.findIndex((x) => x.id === id);
   const before = shelf[at - 1],
     after = shelf[at + 1];
@@ -99,7 +103,7 @@ export function Memory({ id }: { id: number }) {
               <Bubble
                 kind="bare"
                 label={
-                  "Open " +
+                  (part.kind === "audio" ? "Play " : "Open ") +
                   (
                     kinds[part.kind] +
                     ", " +
@@ -108,6 +112,9 @@ export function Memory({ id }: { id: number }) {
                 }
                 press={() => {
                   nav.quiet();
+                  // A song plays where you are. Everything else opens.
+                  if (part.kind === "audio")
+                    return listen(nav, songs, "file-" + part.path, false);
                   nav.go("media", { memory: id, part: part.id });
                 }}
                 hold={options}
@@ -175,6 +182,15 @@ export function Memory({ id }: { id: number }) {
                     {part.caption}
                   </Text>
                 )}
+                {part.kind !== "audio" && part.song && (
+                  <LinkedSong
+                    nav={nav}
+                    song={tracks(db, { part: part.id }).find(
+                      (t) => t.url || t.path !== part.path,
+                    )}
+                    all={songs}
+                  />
+                )}
                 {!!line && <Copy style={{ fontSize: 14 }}>{line}</Copy>}
               </View>
               <Bubble
@@ -188,12 +204,17 @@ export function Memory({ id }: { id: number }) {
           </Settle>
         );
       })}
-      {m.url && (
+      {own && (
         <Way
           icon="song"
-          label={m.song!}
-          detail="This memory’s song"
-          press={() => nav.go("online", { title: m.song!, url: m.url! })}
+          label={own.title}
+          detail={
+            songs.length > 1
+              ? "This memory’s song, and " + (songs.length - 1) + " more"
+              : "This memory’s song"
+          }
+          end="play"
+          press={() => listen(nav, songs, own.key)}
         />
       )}
       {edges.length > 0 && <Eyebrow>Threads from here</Eyebrow>}
@@ -222,10 +243,10 @@ export function Memory({ id }: { id: number }) {
         kind="soft"
         icon="spark"
         label="Sit with this memory"
-        hint="Opens Firefly, an optional imagined voice on this device"
+        hint="Talk with Firefly about it, on this phone"
         press={() =>
           nav.go("firefly", {
-            subject: { kind: "memory", name: m.title, memories: [id] },
+            subject: { kind: "memory", id, name: m.title, memories: [id] },
           })
         }
       />
@@ -269,6 +290,25 @@ export function Memory({ id }: { id: number }) {
   );
 }
 type Nav = ReturnType<typeof useNav>;
+// The song someone tied to this very photo.
+function LinkedSong({
+  nav,
+  song,
+  all,
+}: {
+  nav: Nav;
+  song?: Track;
+  all: Track[];
+}) {
+  if (!song) return null;
+  return (
+    <Chip
+      icon="play"
+      label={song.title}
+      press={() => listen(nav, all, song.key, !song.path)}
+    />
+  );
+}
 export function seasonSheet(nav: Nav, m: store.Memory) {
   sheet.open(() => (
     <View style={{ gap: 14 }}>
@@ -305,8 +345,8 @@ export function feelingSheet(nav: Nav, m: store.Memory) {
     <View style={{ gap: 14 }}>
       <Title size={26}>How does it feel to hold?</Title>
       <Copy>
-        Only if you’d like to say. It stays on this phone and is never shown to
-        Firefly.
+        Only if you’d like to say. It stays on this phone. Firefly knows it too,
+        so it can be gentle, unless this board is private.
       </Copy>
       <Row>
         {store.feelings.map((f) => (

@@ -104,3 +104,14 @@ Supersedes the fixed single-screen site, the left chapter ticks, the bookmark an
 - **Sound.** Silent until asked. One tune told twice, by day on piano at 60 bpm and at night slower, on flute. Every third pass the melody rests and the river is heard. Touches take their note from the chord that is playing, so a tap never clashes. Three levels: overall, music and river, touches.
 - **Controls.** The app's soft pills with a quick press and a springy release, 44 px or larger. Everything draggable also moves with arrow keys.
 - **Words.** Plain and short. State the release status honestly.
+
+## Firefly and the player · 27 December 2026 · Claude
+
+This replaces "never passed to Firefly" for feelings and "external playback is outside Storyview" for songs.
+
+- **Talking.** One quiet page. Firefly's words are in the italic face beside its light, the person's are in a soft bubble. It speaks first with something that was really kept. At most one question, and none right after another.
+- **Tone.** Short, plain, no advice, no poetry. It says when it doesn't know. A feeling the person chose may be mentioned as theirs. It is never guessed.
+- **Beginning.** A single card on Boards with **Tell Firefly** and **Not now**. No badge and no streak.
+- **Now playing.** The photo the song belongs to, taped, with the record turning behind it. The record rests with Still scene. The small bar sits above the tabs with pause and close.
+- **Leaving the phone.** Before an online song plays, the page says which service will learn what.
+- Titles use a line height of 1.34 so descenders are not clipped.

@@ -31,7 +31,10 @@ import {
 import { Cutting, Record } from "../Materials";
 import { Page, useNav } from "../nav";
 import { files } from "../library";
+import { Icon } from "../icons";
 import * as store from "../store";
+import { playlist, tracks } from "../context";
+import { listen } from "./sound";
 import { many } from "./Boards";
 import { newMemory } from "./Add";
 
@@ -100,7 +103,7 @@ export function Board({ id }: { id: number }) {
             kind="bare"
             label={"Board song, " + board.song}
             press={() =>
-              nav.go("online", { title: board.song!, url: board.url! })
+              listen(nav, playlist(tracks(db, { board: id })), undefined)
             }
           >
             <Row style={{ gap: 14 }}>
@@ -109,6 +112,7 @@ export function Board({ id }: { id: number }) {
                 <Copy style={{ fontSize: 13.5 }}>This board’s song</Copy>
                 <Text style={{ color: p.ink, fontSize: 17 }}>{board.song}</Text>
               </View>
+              <Icon name="play" fill color={p.accent} size={20} />
             </Row>
           </Bubble>
         ) : null}
@@ -764,6 +768,51 @@ function boardMenu(nav: Nav, board: store.Board, count: number) {
               void nav.save(() => store.rename(db, "boards", board.id, t)),
           })
         }
+      />
+      {count > 0 && !board.hidden && (
+        <Way
+          icon="spark"
+          label="Talk about this board"
+          detail="With Firefly, on this phone"
+          press={() => {
+            sheet.close();
+            nav.go("firefly", {
+              subject: {
+                kind: "board",
+                id: board.id,
+                name: board.title,
+                memories: [],
+              },
+            });
+          }}
+        />
+      )}
+      <Way
+        icon="lock"
+        label={
+          board.hidden ? "Let Firefly know this board" : "Keep it from Firefly"
+        }
+        detail={
+          board.hidden
+            ? "Firefly knows nothing about it now"
+            : "Firefly won’t read it, or bring it up"
+        }
+        end={null}
+        press={() => {
+          sheet.close();
+          const hidden = board.hidden ? 0 : 1;
+          const set = (v: number) =>
+            nav.save(() =>
+              db.runSync("UPDATE boards SET hidden=? WHERE id=?", v, board.id),
+            );
+          if (set(hidden))
+            toast(
+              hidden
+                ? board.title + " is private from Firefly"
+                : "Firefly can know " + board.title,
+              { act: () => set(1 - hidden) },
+            );
+        }}
       />
       <Way
         icon="tidy"

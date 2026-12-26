@@ -60,3 +60,17 @@ Store release would need Google's background location declaration.
 ### Website rebuild · 26 December 2026 · Claude
 
 The scrapbook work above is pushed to main as e22fa53. The website has since been rebuilt, on top of that commit. See D31–D33, "Website, rebuilt" in DESIGN.md and the last section of QA.md. The web copies of river.wav and drop.wav were removed, and mobile keeps its own. Next for the site: listen to it and tune levels in Sound.set, then check Safari and a real phone.
+
+## Current handoff · 27 December 2026 · Claude
+
+Supersedes schema v5, archive format 2, the Qwen2.5 and SmolVLM models and "conversation clears when leaving" above. Branch main, base cb44ab5, all changes uncommitted.
+
+**Changed.** New in apps/mobile: knowledge.ts, hearing.ts, mind.ts, deck.ts, embeds.ts, screens/Playing, Music, FireflyModels and sound.ts. Rewritten: Firefly.tsx, dialogue.ts, understand.ts, LocalAI.tsx, context.ts, media.ts. store.ts is schema v6, archive.ts format 3. The keepsake module gained the music list, song tags, gallery apps and long audio, so native projects need a rebuild. tests/firefly.test.mjs is new. Rationale is in D34–D41, results and gaps in QA.md. README APK hashes still describe an older download.
+
+**Next, in order.**
+1. A real phone with 6 GB or more: download the full model in the app, pause and resume it, then time a photo, a voice note and a reply.
+2. Add from the Google Photos app, including a photo that is only in the cloud.
+3. Upgrade an existing library, then make and restore a backup.
+4. Spotify links, headphones, a phone call during a song.
+5. CocoaPods and a native iOS run.
+6. Read the reply check with speakers of other languages.

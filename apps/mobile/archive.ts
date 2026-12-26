@@ -6,6 +6,7 @@ import {
   connect,
   feelings,
   formats,
+  localSong,
   noteThread,
   seasons,
   setSong,
@@ -14,6 +15,7 @@ import {
   type Memory,
   type Board,
   type Part,
+  type Song,
   type MediaKind,
 } from "./store.ts";
 
@@ -33,7 +35,7 @@ type Rows = {
   parts: Part[];
   threads: { a: number; b: number; board: number; note?: string | null }[];
 };
-type Manifest = Rows & { version: 1 | 2; sizes: number[] };
+type Manifest = Rows & { version: 1 | 2 | 3; sizes: number[] };
 export type Cipher = {
   seal: (raw: Uint8Array, aad: Uint8Array) => Promise<Uint8Array>;
   open: (box: Uint8Array, aad: Uint8Array) => Promise<Uint8Array>;
@@ -116,13 +118,19 @@ export async function pack(
           }
         : p,
     );
+  // A song from this phone goes only if its file does.
+  const files = new Set(parts.map((p) => p.path));
+  const sung = <T extends Song>(row: T): T => {
+    const name = localSong(row.url);
+    return name && !files.has(name) ? { ...row, song: null, url: null } : row;
+  };
   const info: Manifest = {
-    version: 2,
-    boards: db.getAllSync("SELECT * FROM boards"),
+    version: 3,
+    boards: db.getAllSync<Board>("SELECT * FROM boards").map(sung),
     places: db.getAllSync("SELECT id,name,lat,lon,kept FROM places"),
-    memories: db.getAllSync("SELECT * FROM memories"),
+    memories: db.getAllSync<Memory>("SELECT * FROM memories").map(sung),
     threads: db.getAllSync("SELECT * FROM threads"),
-    parts,
+    parts: parts.map(sung),
     sizes: parts.map((p) => (p.path ? asset(p.path)!.size : 0)),
   };
   validate(info);
@@ -150,7 +158,7 @@ export async function pack(
   }
 }
 function validate(info: Manifest) {
-  expect([1, 2].includes(info.version) && Array.isArray(info.sizes));
+  expect([1, 2, 3].includes(info.version) && Array.isArray(info.sizes));
   for (const rows of [info.boards, info.memories, info.parts, info.places]) {
     expect(
       Array.isArray(rows) &&
@@ -249,6 +257,7 @@ export async function unpack(
       size,
   );
   let index = 1;
+  const renamed = new Map<string, string>();
   for (const [i, part] of info.parts.entries()) {
     if (!part.path) continue;
     const { name, writer } = create(part.path.split(".")[1]);
@@ -260,7 +269,15 @@ export async function unpack(
     } finally {
       writer.close();
     }
+    renamed.set(part.path, name);
     part.path = name;
+  }
+  for (const row of [...info.boards, ...info.memories, ...info.parts]) {
+    const old = localSong(row.url);
+    if (!old) continue;
+    const name = renamed.get(old);
+    expect(name);
+    row.url = "print:" + name;
   }
   return info;
 }
@@ -297,7 +314,8 @@ export function restoreCopies(db: DB, info: Manifest, publish: () => void) {
     }
     for (const row of info.boards) {
       const id = db.runSync(
-        "INSERT INTO boards(title) VALUES(?)",
+        "INSERT INTO boards(hidden,title) VALUES(?,?)",
+        row.hidden ? 1 : 0,
         db.getAllSync("SELECT 1 FROM boards WHERE title=?", row.title).length
           ? row.title + " (restored)"
           : row.title,

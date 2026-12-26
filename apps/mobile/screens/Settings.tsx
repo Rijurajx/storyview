@@ -2,7 +2,20 @@ import React from "react";
 import { Switch, Text, View } from "react-native";
 import Slider from "@react-native-community/slider";
 import type { Settings as Values } from "../../../packages/tokens";
-import { Bubble, Card, Chip, Copy, Row, Title, Way, useLook } from "../kit";
+import {
+  Alert,
+  Bubble,
+  Card,
+  Chip,
+  Copy,
+  Row,
+  Title,
+  Way,
+  toast,
+  useLook,
+} from "../kit";
+import { mayReach, reach } from "../invitations";
+import { forget } from "../knowledge";
 import { Landscape } from "../Materials";
 import { Page, useHere, useNav } from "../nav";
 import { useReading } from "../useReading";
@@ -15,6 +28,11 @@ const lines = {
   muted: ["Silence everything", null],
   river: ["River in the background", null],
   taps: ["Water drops", "A soft sound when you tap"],
+  wonder: ["Let Firefly begin", "One quiet question on Boards, now and then"],
+  reach: [
+    "Send me a gentle notice",
+    "At most every three days, only if you haven’t been here, never at night",
+  ],
 } as const;
 export function Settings({
   playing,
@@ -32,7 +50,10 @@ export function Settings({
   React.useEffect(() => {
     if (!active) voice.stop();
   }, [active]);
-  const toggle = (k: keyof typeof lines) => (
+  const toggle = (
+    k: keyof typeof lines,
+    change = (v: boolean): unknown => settingsChange.run({ [k]: v }),
+  ) => (
     <View
       key={k}
       style={{ flexDirection: "row", alignItems: "center", minHeight: 52 }}
@@ -48,7 +69,7 @@ export function Settings({
         trackColor={{ false: p.line, true: p.accent }}
         thumbColor="#FFF9EC"
         value={settings[k]}
-        onValueChange={(v) => settingsChange.run({ [k]: v })}
+        onValueChange={(v) => void change(v)}
       />
     </View>
   );
@@ -131,18 +152,55 @@ export function Settings({
           </>
         )}
       </Card>
+      <Card>
+        <Title size={22}>Firefly</Title>
+        <Copy>
+          An AI that lives on this phone. It can know what you keep, remember
+          what you tell it, and wonder about it with you.
+        </Copy>
+        {toggle("wonder")}
+        {toggle("reach", async (on) => {
+          if (on && !(await mayReach()))
+            return toast(
+              "Notifications are off for Storyview in phone settings.",
+            );
+          settingsChange.run({ reach: on });
+          void reach(on);
+        })}
+        <Way
+          icon="spark"
+          label="Models & what it has seen"
+          press={() => nav.go("models", {})}
+        />
+        <Way
+          icon="trash"
+          danger
+          end={null}
+          label="Forget our conversations"
+          press={() =>
+            Alert.alert(
+              "Forget every conversation?",
+              "Firefly won’t remember anything you’ve told it. Your boards stay as they are.",
+              [
+                {
+                  text: "Forget them all",
+                  style: "destructive",
+                  onPress: () => {
+                    if (nav.save(() => forget(nav.db))) toast("Forgotten");
+                  },
+                },
+                { text: "Keep them", style: "cancel" },
+              ],
+            )
+          }
+        />
+      </Card>
       <View>
         <Way
           icon="lock"
           label="Backup & restore"
           detail="Make a private copy, or bring one back"
           press={() => nav.go("backup", {})}
-        />
-        <Way
-          icon="spark"
-          label="On-device AI"
-          detail="Optional. Add or remove Firefly’s models"
-          press={() => nav.go("models", {})}
         />
         <Way
           icon="boards"

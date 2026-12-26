@@ -14,7 +14,7 @@ See QA.md for 25–26 December 2026 evidence. Track owner, status, dependencies,
 | 07 | 04 | Board and voice demos, floating letter, optional return state, local postcard export, closing scene and release-aware download | Partial · Claude, captioned Voices chapter added and tested in Chrome. Optional return state, Safari and touch QA open |
 | 08 | 05,07 | Shared emotional motifs in the app, postcard import, fireflies, original soundscapes and touch feedback. Verify mute and motion | Partial · Claude, fireflies, touch feedback, shared springs and arrival. Postcard import and extra soundscapes open |
 | 09 | 06 | Silent visit detection, delayed prompts and manual fallback. Field-test arrival, departure, denial and re-entry | Partial · Claude, visit rules tested in Node, permissions, region task and manual path written. No field test of a real arrival and departure |
-| 10 | 05 | Optional on-device model and scoped reflection with source, opt-out, removal and offline tests | Partial · verified Android local descriptions, speech files, scoped dialogue, saved tones and voice review. Physical mic, iOS, quality and safety QA open |
+| 10 | 05 | Optional on-device model and scoped reflection with source, opt-out, removal and offline tests | Partial · Claude, two model sizes, whole-library understanding, remembered talks, own first questions and private boards rehearsed on an Android emulator. Real phone, iOS and wider language QA open |
 | 11 | 05 | Portable archive and validated restore. Optional selected cloud photo import with disclosure | Partial · Android file round trip and system pickers. Live provider and iOS checks open |
 | 12 | 11 | Optional account backup and recovery after privacy review and successful encrypted restore tests | Prototype only · private loopback tested, disabled pending review and HTTPS device tests |
 | 13 | 06–12 | Accessibility, performance, privacy, asset rights, production build and device QA. Reconcile site claims with shipped features | Open |
@@ -36,3 +36,6 @@ Implemented reviewed drafts, optional downloads and file installs, local CPU dia
 
 ### Scrapbook, navigation and Voices · Claude · 26 December 2026
 05/06/07/08/09 and five reported fixes. See D21–D30 and the matching section in QA.md. Remaining: field-test visits, TalkBack and VoiceOver, large type on small phones, iOS native run.
+
+### Firefly and music · Claude · 27 December 2026
+05/10: requested by the user. See D34–D41 and the matching section in QA.md. Remaining: real-phone speed and memory, the Google Photos app, Spotify, in-app model download, iOS native run, TalkBack.

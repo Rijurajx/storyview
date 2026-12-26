@@ -67,3 +67,21 @@ D31 · Supersedes D13 and the chapter layout of D11 for the website. A scrolling
 D32 · Music and effects are synthesised in the browser instead of shipped as files. No licence, no download, and touches can follow the harmony. The cost is a simpler timbre than a recording.
 
 D33 · The app section shows real captures, in the matching theme, instead of drawn mockups.
+
+### Firefly and music · 27 December 2026
+
+D34 · Supersedes the up-to-five selected passages. Firefly knows every board that isn't kept from it. The user asked for real understanding, and picking passages each time prevented it. Control moves to a private switch per board, a page showing what it reads, correction, and forgetting.
+
+D35 · Supersedes the prompt part of D25. A feeling or season the person chose is given to Firefly as something they said. Inferring one is still not done.
+
+D36 · Two sizes, chosen by the user: Qwen3.5 2B and 0.8B, both able to see, replacing Qwen2.5 0.5B and SmolVLM. Whisper small replaces tiny. One model for seeing and talking saves memory and storage.
+
+D37 · Conversations persist on the phone. Memory of what was said is the point. They stay out of backups, and danger messages are never stored.
+
+D38 · The most painful moments get written first replies. In tests both sizes sometimes invented details or reasons when answering grief or guilt. The full model continues after that first line. The light one keeps to written lines there.
+
+D39 · Words in songs need two agreeing passes. Whisper invented lyrics over instrumental test tracks, and Firefly would have repeated them as fact.
+
+D40 · Supersedes foreground-only audio. Song files play in the background with lock-screen controls. Online songs use only the official embedded players and stop with the page, as those services require.
+
+D41 · Android gallery apps are opened directly instead of through the photo picker's legacy mode, which showed the same system picker.

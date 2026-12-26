@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Asked for only when someone opens "Music on this phone". -->
+  <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
   <queries>
+    <intent><action android:name="android.intent.action.PICK" /><data android:mimeType="image/*" /></intent>
     <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
   </queries>
 </manifest>

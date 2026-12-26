@@ -56,6 +56,8 @@ Keep private content, coordinates, files, derived context and AI inference on th
 
 Offer a small, removable on-device model only on request. Let users choose a board or individual memories and revoke that choice. Use their words to ask a tentative question, with a link to its source. Do not diagnose, invent feelings, imitate absent people or speak as if the model observed a visit. A firefly beside a memory can invite a reply. The user can ignore or disable it. Preserve an equally good manual experience.
 
+*Scope change, 27 December 2026, asked for by the user.* Firefly should understand every board, photo, video, song, letter and recording, remember earlier talks and the feelings people chose, hold emotional conversations and begin them. So it now knows all boards by default once its model is installed. Each board can be kept from it, everything it reads can be seen and corrected, and conversations can be forgotten. It still runs only on the phone, never infers a feeling as fact and never imitates a person. Songs linked to a memory play in Storyview's own player.
+
 Suggested starting stack for a new repo is TypeScript, React Native and Expo development builds for mobile, SQLite and private files, native adapters as needed, and Next.js for the public site. Share visual tokens and synthetic fixtures only where useful. Confirm dependency compatibility before installation. Ship no backend dependency for the core app.
 
 ## First working slice

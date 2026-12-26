@@ -11,6 +11,7 @@ import {
   Row,
   Settle,
   Title,
+  Way,
   askName,
   toast,
   useLook,
@@ -25,6 +26,7 @@ import {
 import { Page, useHere, useNav } from "../nav";
 import * as store from "../store";
 import { answer, invitation } from "../visits";
+import { askedAbout, wonder, type Wonder } from "../knowledge";
 import { cancelNotice } from "../invitations";
 import { Mark } from "./Arrival";
 
@@ -46,7 +48,7 @@ const draftNames: Record<string, string> = {
 export function Boards() {
   const nav = useNav();
   const { db } = nav;
-  const { p, fonts } = useLook();
+  const { p, fonts, settings } = useLook();
   const { active } = useHere();
   const [shown, more] = useState(8);
   const boards = db.getAllSync<
@@ -64,6 +66,7 @@ export function Boards() {
   const lights = store.moments(db, {}, 6);
   const visit = invitation(db, Date.now());
   const unfinished = store.drafts(db);
+  const idea = settings.wonder && !visit ? wonder(db, Date.now()) : null;
   return (
     <Page
       brand={
@@ -143,6 +146,52 @@ export function Boards() {
               />
             </Row>
           </Card>
+        </Settle>
+      )}
+      {!visit && boards.length > 0 && (
+        <Settle order={1}>
+          {idea ? (
+            <Card>
+              <Row style={{ gap: 9 }}>
+                <Icon name="spark" size={20} color={p.glow} />
+                <Copy style={{ fontSize: 14.5 }}>{idea.why}</Copy>
+              </Row>
+              <Text
+                style={{
+                  color: p.ink,
+                  fontFamily: fonts ? "Italic" : undefined,
+                  fontSize: 20,
+                  lineHeight: 29,
+                }}
+              >
+                {idea.line}
+              </Text>
+              <Row>
+                <Bubble
+                  kind="solid"
+                  label="Tell Firefly"
+                  press={() => wander(nav, idea)}
+                />
+                <Bubble
+                  label="Not now"
+                  press={() =>
+                    nav.save(() => askedAbout(db, idea.memory, Date.now()))
+                  }
+                />
+              </Row>
+            </Card>
+          ) : (
+            <Way
+              icon="spark"
+              label="Talk with Firefly"
+              detail="About anything you’ve kept"
+              press={() =>
+                nav.go("firefly", {
+                  subject: { kind: "all", name: "Firefly", memories: [] },
+                })
+              }
+            />
+          )}
         </Settle>
       )}
       {unfinished.slice(0, 2).map((d) => (
@@ -243,6 +292,19 @@ export function Boards() {
 export const many = (n: number) =>
   n === 0 ? "Still empty" : n === 1 ? "1 memory" : n + " memories";
 type Nav = ReturnType<typeof useNav>;
+// Firefly asked first. The question opens the conversation about that memory.
+export function wander(nav: Nav, idea: Wonder) {
+  nav.save(() => askedAbout(nav.db, idea.memory, Date.now()));
+  nav.go("firefly", {
+    subject: {
+      kind: "memory",
+      id: idea.memory,
+      name: idea.title,
+      memories: [idea.memory],
+    },
+    opener: idea.line,
+  });
+}
 export function newBoard(nav: Nav, then?: (id: number) => void) {
   askName({
     title: "A new board",

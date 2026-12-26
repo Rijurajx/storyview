@@ -101,3 +101,16 @@ Android permissions added: ACCESS_BACKGROUND_LOCATION, POST_NOTIFICATIONS and RE
 ## Website structure · 26 December 2026
 
 apps/web/app/page.tsx owns preferences, the sound lifecycle and the bars. Scene.tsx is the river, used twice. Time, Board, Voices, Phone and Postcard are the sections between. sound.ts has pure functions that accept any BaseAudioContext, so they can be rendered offline for measurement, and a Sound class that schedules one second ahead. The AudioContext is created only after a press and suspended in a hidden tab. Preferences keep the key storyview.light-and-sound. Letter text and table positions are never stored.
+
+## Firefly, listening and the player · 27 December 2026 · Claude
+
+Supersedes the five-passage selection, reviewed-draft captions, in-memory chat and foreground-only playback described above.
+
+- **Store.** Schema v6 adds boards.hidden, readings (what Firefly saw or heard in a part, and whether the person corrected it), talks and asked. v5 upgrades in place. There is no downgrade: go back by restoring a backup into the older build. Archive format 3 carries the hidden flag and songs linked to local files. Readings, talks and asked stay out of archives.
+- **Understanding.** understand.ts describes a photo at 672 px, a video from four frames plus its speech, and a recording by Whisper in two-minute pieces up to twenty minutes. hearing.ts measures a song's loudness, pace and tone. Speech models invent lyrics over instrumentals, so words in a song are kept only when a second pass, started 1.5 seconds later, hears them too. Quick chats skip that and the full look does it later.
+- **Context.** knowledge.ts is pure. It writes the subject's memories as short text, adds other relevant memories and earlier words by term overlap, and never includes a private board. What Firefly knows here shows the same text.
+- **Conversation.** dialogue.ts builds a prompt that only grows at its end, so the open model reuses what it has read. A cue for the kind of message sits beside it. grounded() checks each sentence before it is shown. The opening line, who Firefly is, the first reply to grief, guilt, loneliness or laughter, and the reply to danger are fixed text. Messages that suggest danger are not kept.
+- **Model life.** mind.ts keeps one context open (4096 tokens, 4 threads, CPU) and closes it after two idle minutes or in the background.
+- **Beginning.** wonder() picks at most one question every 20 hours, no memory twice within 45 days, never a Heavy one. The optional notice (off by default) is a local notification at most every three days.
+- **Player.** deck.ts owns one player and queue. Playing.tsx is the page and the small bar. Files play in the background through expo-audio's media service. embeds.ts holds the official YouTube and Spotify players.
+- **Permissions.** Android adds READ_MEDIA_AUDIO, asked for on the music page, and a media playback foreground service. Gallery apps are opened by ACTION_PICK and copied at once, with no storage permission. iOS adds the audio background mode. iOS has no gallery chooser or music list here, so it uses the photo picker and Files.

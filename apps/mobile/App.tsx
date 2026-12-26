@@ -16,7 +16,7 @@ import {
   useColorScheme,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import { useAudioPlayer } from "expo-audio";
 import { useFonts } from "expo-font";
 import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
@@ -29,7 +29,8 @@ import {
 } from "../../packages/tokens";
 import { BackupPanel } from "./BackupPanel";
 import { Firefly } from "./Firefly";
-import { Models } from "./LocalAI";
+import { deck, restAudio, trackOf, useDeck } from "./deck";
+import { wonder } from "./knowledge";
 import { Copy, Overlays, Theme, Title, sheet, toast, type Look } from "./kit";
 import { open } from "./library";
 import { NavContext, Page, Stage, TabBar, type Travel } from "./nav";
@@ -45,13 +46,17 @@ import {
 } from "./route";
 import * as store from "./store";
 import { invitation } from "./visits";
-import { sync } from "./invitations";
+import { reach, sync } from "./invitations";
 import { addSheet } from "./screens/Add";
 import { Arrival } from "./screens/Arrival";
 import { Board, tableView } from "./screens/Board";
-import { Boards, copySample, newBoard } from "./screens/Boards";
+import { Boards, copySample, newBoard, wander } from "./screens/Boards";
 import { Details } from "./screens/Details";
-import { CapturePage, Held, Media, Online } from "./screens/Media";
+import { CapturePage, Held, Media } from "./screens/Media";
+import { FireflyModels } from "./screens/FireflyModels";
+import { Music } from "./screens/Music";
+import { MiniPlayer, Playing } from "./screens/Playing";
+import { levels } from "./screens/sound";
 import { Memory } from "./screens/Memory";
 import { Moments } from "./screens/Moments";
 import { PlacePage, Places } from "./screens/Places";
@@ -86,6 +91,7 @@ function Library({ db }: { db: Base }) {
   const river = useAudioPlayer(require("./assets/river.wav"));
   const drop = useAudioPlayer(require("./assets/drop.wav"));
   const [playing, play] = useState(false);
+  const mini = useDeck((s) => !!trackOf(s)?.path);
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   const [nav, move] = useReducer(travel, undefined, start);
   const [arriving, arrive] = useState(true);
@@ -136,15 +142,16 @@ function Library({ db }: { db: Base }) {
       "reduceMotionChanged",
       reduce,
     );
-    setAudioModeAsync({
-      playsInSilentMode: false,
-      shouldPlayInBackground: false,
-    }).catch(() => {});
+    void restAudio();
     void sync(db).catch(() => {});
+    void reach(now.current.settings.reach);
     const sub = AppState.addEventListener("change", (s) => {
       if (s !== "active") quiet();
       // An invitation may have come due while the app was away.
-      else refresh();
+      else {
+        void reach(now.current.settings.reach);
+        refresh();
+      }
     });
     return () => {
       sub.remove();
@@ -158,6 +165,9 @@ function Library({ db }: { db: Base }) {
     if (playing && river.volume) river.play();
     else river.pause();
     if (!drop.volume) drop.pause();
+    Object.assign(levels, settings);
+    deck.volume(settings.muted ? 0 : settings.master / 100);
+    if (playing && river.volume) deck.pause();
   }, [playing, settings, river, drop]);
 
   const save = useCallback((action: () => void) => {
@@ -214,6 +224,18 @@ function Library({ db }: { db: Base }) {
         case "write":
         case "capture":
           return has("memories", route.params.memory);
+        case "music":
+          return route.params.link
+            ? has(route.params.link.table, route.params.link.id)
+            : has("memories", route.params.memory!);
+        case "firefly": {
+          const { kind, id } = route.params.subject;
+          return kind === "memory"
+            ? has("memories", id!)
+            : kind === "board"
+              ? has("boards", id!)
+              : true;
+        }
         case "details":
         case "song":
           return has(route.params.table, route.params.id);
@@ -248,7 +270,17 @@ function Library({ db }: { db: Base }) {
       },
       save,
       refresh,
-      prune: () => move({ type: "prune", keep: exists }),
+      prune: () => {
+        move({ type: "prune", keep: exists });
+        const kept = new Set(
+          db
+            .getAllSync<{ path: string }>(
+              "SELECT path FROM parts WHERE path IS NOT NULL UNION SELECT path FROM drafts WHERE path IS NOT NULL",
+            )
+            .map((r) => r.path),
+        );
+        deck.keep((path) => kept.has(path));
+      },
       quiet,
       busy: (on) => {
         working.current = on;
@@ -270,7 +302,14 @@ function Library({ db }: { db: Base }) {
   // Opening the notification leads to the page for that visit.
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    if (!response?.notification.request.content.data?.visit) return;
+    const data = response?.notification.request.content.data;
+    if (data?.wonder) {
+      Notifications.clearLastNotificationResponse();
+      const idea = wonder(db, Date.now());
+      if (idea) wander(actions, idea);
+      return;
+    }
+    if (!data?.visit) return;
     const visit = invitation(db, Date.now());
     if (visit) actions.go("visit", { place: visit.place });
     Notifications.clearLastNotificationResponse();
@@ -299,8 +338,12 @@ function Library({ db }: { db: Base }) {
         return "Then & now";
       case "backup":
         return "Backup";
+      case "music":
+        return "Music";
+      case "playing":
+        return "Now playing";
       case "models":
-        return "On-device AI";
+        return "Firefly";
       default:
         return r.name[0].toUpperCase() + r.name.slice(1);
     }
@@ -344,28 +387,14 @@ function Library({ db }: { db: Base }) {
         return <Details {...r.params} />;
       case "song":
         return <SongPage {...r.params} />;
-      case "online":
-        return <Online {...r.params} />;
+      case "playing":
+        return <Playing />;
+      case "music":
+        return <Music {...r.params} />;
       case "visit":
         return <VisitPage {...r.params} />;
       case "firefly":
-        return (
-          <Page title={r.params.subject.name}>
-            <Firefly
-              p={p}
-              db={db}
-              subject={r.params.subject}
-              master={settings.master}
-              muted={settings.muted}
-              mute={(muted) => change({ muted, master: settings.master || 65 })}
-              reply={(to, value) => {
-                if (!save(() => store.write(db, to, value))) return;
-                feel("keep");
-                toast("Your words are kept in " + title("memories", to));
-              }}
-            />
-          </Page>
-        );
+        return <Firefly key={r.key} {...r.params} />;
       case "settings":
         return (
           <Settings
@@ -375,11 +404,7 @@ function Library({ db }: { db: Base }) {
           />
         );
       case "models":
-        return (
-          <Page title="On-device AI">
-            <Models p={p} />
-          </Page>
-        );
+        return <FireflyModels />;
       case "backup":
         return (
           <Page title="Backup & restore">
@@ -414,6 +439,7 @@ function Library({ db }: { db: Base }) {
               draw={draw}
               name={name}
             />
+            <MiniPlayer shown={browsing(here.name)} />
             <TabBar nav={nav} go={actions.tab} add={add} hint={hint} />
           </View>
           {welcoming && (
@@ -423,7 +449,7 @@ function Library({ db }: { db: Base }) {
               sample={() => settled(() => copySample(actions))}
             />
           )}
-          <Overlays lift={browsing(here.name) ? 104 : 26} />
+          <Overlays lift={browsing(here.name) ? 104 + (mini ? 62 : 0) : 26} />
           {arriving && <Arrival done={() => arrive(false)} />}
         </View>
       </NavContext.Provider>

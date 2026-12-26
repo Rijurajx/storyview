@@ -294,7 +294,7 @@ export function Title({
           color: p.ink,
           fontFamily: fonts ? "Italic" : undefined,
           fontSize: size,
-          lineHeight: size * 1.22,
+          lineHeight: size * 1.34,
           letterSpacing: -0.4,
         },
         style,
@@ -308,14 +308,17 @@ export function Copy({
   children,
   style,
   center,
+  lines,
 }: {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
   center?: boolean;
+  lines?: number;
 }) {
   const { p } = useLook();
   return (
     <Text
+      numberOfLines={lines}
       style={[
         {
           color: p.soft,

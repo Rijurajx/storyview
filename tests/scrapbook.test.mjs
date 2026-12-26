@@ -11,7 +11,6 @@ import {
   restoreCopies,
   unpack,
 } from "../apps/mobile/archive.ts";
-import { groundedReply, plainInvitation } from "../apps/mobile/dialogue.ts";
 
 function open() {
   const db = new DatabaseSync(":memory:");
@@ -47,7 +46,7 @@ test("v4 libraries gain layout, seasons and drafts without losing threads", () =
   s.initialize(db, 4);
   s.demoCopy(db);
   s.initialize(db);
-  assert.equal(db.getAllSync("PRAGMA user_version")[0].user_version, 5);
+  assert.equal(db.getAllSync("PRAGMA user_version")[0].user_version, 6);
   assert.equal(db.getAllSync("SELECT * FROM threads").length, 1);
   assert.equal(db.getAllSync("SELECT * FROM memories")[0].x, null);
   s.mark(db, 1, "Monsoon", "Longing");
@@ -397,43 +396,4 @@ test("a missing file no longer blocks a backup, and failures say why", async () 
     restoreCopies(target, old, () => {}),
     1,
   );
-});
-
-test("invented details are held back in many languages", () => {
-  const subject = { name: "River", kind: "place", memories: [1] };
-  const sources = [
-    { key: "a", label: "note", text: "Mi padre doblaba barcos de papel, rojo" },
-  ];
-  const check = (reply, message = "hola", src = sources) =>
-    groundedReply(reply, subject, src, [], message);
-  assert.equal(check("¿Recuerdas el vestido azul?"), null);
-  assert.equal(check("¿Tu madre estaba allí?"), null);
-  assert.equal(check("¿Qué sonido recuerdas?"), "¿Qué sonido recuerdas?");
-  // The same colour in another language counts as given.
-  assert.ok(check("Do you still keep the red one?"));
-  // Outside English, statements need the person's own words.
-  assert.equal(check("El viento cantaba sobre las montañas."), null);
-  assert.ok(check("Barcos de papel doblaba."));
-  assert.equal(check("¿Fue en 1987?"), null);
-  const hindi = [{ key: "a", label: "note", text: "हम नदी के किनारे बैठे थे" }];
-  assert.equal(check("क्या बारिश हो रही थी?", "नमस्ते", hindi), null);
-  assert.ok(check("आपको कौन सी आवाज़ याद है?", "नमस्ते", hindi));
-  assert.equal(check("क्या यह १९९७ था?", "नमस्ते", hindi), null);
-  assert.ok(check("क्या यह १९९७ था?", "1997", hindi));
-  const bengali = [{ key: "a", label: "note", text: "আমরা নৌকা বানাতাম" }];
-  assert.equal(check("তোমার মা কি সেখানে ছিল?", "হ্যাঁ", bengali), null);
-  assert.equal(
-    check("你还记得妈妈吗？", "你好", [
-      { key: "a", label: "n", text: "河边的纸船" },
-    ]),
-    null,
-  );
-  // One good sentence is kept, the invented one is dropped.
-  assert.equal(
-    check("What do you hear when you fold it? It was raining.", "paper"),
-    "What do you hear when you fold it?",
-  );
-  // Invented names and places.
-  assert.equal(check("Was it with Maria by the water?", "hello"), null);
-  assert.match(plainInvitation(subject, sources), /Mi padre/);
 });

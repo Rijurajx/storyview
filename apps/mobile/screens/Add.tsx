@@ -13,7 +13,7 @@ import {
 } from "../kit";
 import { Icon, type IconName } from "../icons";
 import { files } from "../library";
-import { chooseMedia } from "../media";
+import { chooseMedia, hasGalleries, type From } from "../media";
 import type { useNav } from "../nav";
 import { Alert } from "../kit";
 import * as store from "../store";
@@ -55,7 +55,7 @@ const ways: [string, IconName, string][] = [
   ["voice", "mic", "Voice"],
   ["note", "quill", "A few words"],
   ["letter", "letter", "A letter"],
-  ["files", "file", "Music & files"],
+  ["music", "song", "Music"],
 ];
 export function addSheet(
   nav: Nav,
@@ -83,7 +83,8 @@ export function addSheet(
         nav.go("capture", { memory: id, voice: kind === "voice" });
       else if (kind === "note" || kind === "letter")
         nav.go("write", { memory: id, kind });
-      else void pick(nav, id, kind === "files");
+      else if (kind === "music") nav.go("music", { memory: id });
+      else void pick(nav, id, kind as From);
     };
     if (memory) go(memory.id);
     else newMemory(nav, board.id, go);
@@ -109,10 +110,24 @@ export function addSheet(
         ))}
       </View>
       <View>
+        {hasGalleries() && (
+          <Way
+            icon="image"
+            label="Google Photos or another gallery"
+            detail="Opens the gallery you choose"
+            press={() => start("gallery")}
+          />
+        )}
+        <Way
+          icon="file"
+          label="Files"
+          detail="Photos, videos and recordings from any folder"
+          press={() => start("files")}
+        />
         {memory && (
           <Way
             icon="song"
-            label="Link a song"
+            label="Give it a song"
             press={() => {
               sheet.close();
               nav.go("song", { table: "memories", id: memory.id });
@@ -205,11 +220,11 @@ function elsewhere(nav: Nav) {
     </View>
   ));
 }
-export async function pick(nav: Nav, memory: number, fromFiles: boolean) {
+export async function pick(nav: Nav, memory: number, from: From) {
   nav.quiet();
   nav.busy(true);
   try {
-    const items = await chooseMedia(fromFiles);
+    const items = await chooseMedia(from);
     let failed = 0,
       last = 0;
     for (const item of items)

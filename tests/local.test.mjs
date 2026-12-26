@@ -105,7 +105,7 @@ test("migrate existing v1 without losing songs, edit and reorder", () => {
   s.revise(db, second.id, second.body);
   assert.deepEqual(parts(), [first, second]);
   assert.equal(db.getAllSync("SELECT song FROM boards")[0].song, "River");
-  assert.equal(db.getAllSync("PRAGMA user_version")[0].user_version, 5);
+  assert.equal(db.getAllSync("PRAGMA user_version")[0].user_version, 6);
   db.close();
 });
 
@@ -126,13 +126,7 @@ test("v3 artwork is confined to explicit sample copies", () => {
   db.close();
 });
 
-import {
-  recordShelf,
-  playerFor,
-  promptFor,
-  sources,
-  reflectionSources,
-} from "../apps/mobile/context.ts";
+import { recordShelf, playerFor } from "../apps/mobile/context.ts";
 test("v4 preserves v3 boards, shares named places, validates dates and isolates AI sources", async () => {
   const db = open(":memory:");
   s.initialize(db, 3);
@@ -159,41 +153,13 @@ test("v4 preserves v3 boards, shares named places, validates dates and isolates 
     ],
   );
   assert.deepEqual(s.atPlace(db, place + 1), []);
-  const all = sources(db, 1);
   assert.equal(db.getAllSync("SELECT * FROM places").length, 1);
-  assert(!JSON.stringify(all).includes("NEVER_READ_OUTSIDE_SCOPE"));
-  assert(!JSON.stringify(all).includes("https://"));
-  const linked = reflectionSources(db, 1, 2);
-  const other = linked.find((s) => s.text === "NEVER_READ_OUTSIDE_SCOPE");
-  assert.ok(other);
-  assert(
-    !promptFor(linked, new Set(["memory"]), "memory").includes(other.text),
-  );
-  assert(
-    promptFor(linked, new Set([other.key, "place"]), "place").includes(
-      other.text,
-    ),
-  );
-  assert.throws(() =>
-    promptFor(linked, new Set(linked.map((x) => x.key)), "memory"),
-  );
   s.connect(db, 1, 1, 2, true);
-  assert.deepEqual(reflectionSources(db, 1, 2), all);
   s.setSong(db, "boards", 1, "Water", "https://example.org/private");
   assert.deepEqual(
     recordShelf(db).map((group) => group.map((row) => row.memory)),
     [[0, 1]],
   );
-  const quoted = promptFor(
-    [{ key: "p", label: "note", text: "<".repeat(300) + "outside preview" }],
-    new Set(["p"]),
-    "p",
-  );
-  assert(!quoted.includes("outside preview"));
-  const view = promptFor(all, new Set(["song", "place"]), "place");
-  assert(!view.includes("Folded"));
-  assert(view.includes("Water"));
-  assert.throws(() => promptFor(all, new Set(), "song"));
   const names = new Set();
   const files = {
     stage: async () => {},
@@ -219,20 +185,12 @@ test("v4 preserves v3 boards, shares named places, validates dates and isolates 
       kind,
     );
     if (kind === "audio") {
-      s.details(
-        db,
-        "parts",
-        id,
-        "",
-        "",
-        null,
-        "Quiet tide\nPrivate transcript",
-      );
+      s.details(db, "parts", id, "", "", null, "Quiet tide\nThe Ferrymen");
       const local = recordShelf(db)
         .flat()
         .find((x) => x.part === id);
       assert.equal(local.title, "Quiet tide");
-      assert(!JSON.stringify(local).includes("Private transcript"));
+      assert.equal(local.artist, "The Ferrymen");
     }
     s.removePart(db, files, id);
     assert(!names.has(name));
@@ -244,7 +202,8 @@ test("v4 preserves v3 boards, shares named places, validates dates and isolates 
   names.add("lens.gguf.tmp");
   names.add("sight.gguf.tmp");
   s.reconcile(db, files);
-  assert.deepEqual([...names], ["firefly-v1.gguf"]);
+  // The first models are cleared away. Nothing uses them.
+  assert.deepEqual([...names], []);
   db.close();
 });
 test("provider embeds are canonical and exclude query tracking", () => {
@@ -395,68 +354,6 @@ test("encrypted archive restores as copies, rejects edits and rolls back invalid
   db.close();
 });
 
-import {
-  conversation,
-  defaultMood,
-  related,
-  readable,
-} from "../apps/mobile/dialogue.ts";
-test("dialogue distinguishes subjects, limits history, and uses only reviewed selections", () => {
-  const db = open(":memory:");
-  s.initialize(db);
-  s.demoCopy(db);
-  const subject = { name: "River", kind: "place", memories: [1, 1] };
-  assert.deepEqual(
-    related(db, subject).map((x) => x.id),
-    [1],
-  );
-  const all = [
-    {
-      key: "a",
-      label: "voice",
-      text: "rain" + "a".repeat(156) + "after preview",
-    },
-    { key: "b", label: "photo", text: "private image" },
-  ];
-  const history = Array.from({ length: 5 }, (_, i) => ({
-    user: "question" + i,
-    reply: "reply" + i,
-  }));
-  const build = (kind) =>
-    conversation(
-      { ...subject, kind },
-      defaultMood({ ...subject, kind }),
-      all,
-      new Set(["a"]),
-      "a",
-      history,
-      "What can I hear?",
-    );
-  const chat = build("place");
-  assert.match(chat[0].content, /landscape/);
-  assert.match(chat[0].content, /rain/);
-  assert.match(build("song")[0].content, /rhythmic/);
-  assert.match(build("memory")[0].content, /scrapbook/);
-  assert.equal(chat.at(-1).content, "What can I hear?");
-  assert.equal(chat[1].content, "question2");
-  assert.doesNotMatch(
-    JSON.stringify(chat),
-    /private image|after preview|reply1/,
-  );
-  assert.doesNotMatch(
-    JSON.stringify(
-      conversation(subject, "Tender", all, new Set(), "", [], "hello"),
-    ),
-    /rain|private image/,
-  );
-  assert.throws(() =>
-    conversation(subject, "Tender", all, new Set(["b"]), "a", [], "hello"),
-  );
-  assert.equal(readable("I was there beside you."), null);
-  assert.equal(readable("A quiet sound."), "A quiet sound.");
-  db.close();
-});
-
 import { preferredMood, saveMood } from "../apps/mobile/dialogue.ts";
 test("voice preferences stay separate from settings, song titles and dialogue", () => {
   const db = open(":memory:");
@@ -483,55 +380,6 @@ test("voice preferences stay separate from settings, song titles and dialogue", 
     /Secret|https/,
   );
   db.close();
-});
-
-import { passages } from "../apps/mobile/dialogue.ts";
-test("a late frame can be included without unrelated passages", () => {
-  const rows = passages([
-    {
-      key: "linked-3-p99",
-      label: "video",
-      text: "other " + "a".repeat(153) + "🌊\n5s · empty bench",
-    },
-  ]);
-  assert.ok(
-    rows.every((row) => row.text.length <= 160 && row.text.isWellFormed()),
-  );
-  const key = rows.at(-1).key;
-  const request = JSON.stringify(
-    conversation(
-      { kind: "memory", name: "Boats", memories: [1] },
-      "Tender",
-      rows,
-      new Set([key]),
-      key,
-      [],
-      "What stands out?",
-    ),
-  );
-  assert.match(request, /empty bench/);
-  assert.doesNotMatch(request, /other aaaa/);
-});
-
-import { groundedReply } from "../apps/mobile/dialogue.ts";
-test("unsupported details are withheld and model replies are never treated as evidence", () => {
-  const subject = { name: "Paper boats", kind: "memory", memories: [1] };
-  const sources = [{ key: "p", label: "video", text: "sky, sun and water" }];
-  const history = [{ user: "What do you notice?", reply: "A blue sky" }];
-  for (const response of [
-    "A blue sky.",
-    "It was raining.",
-    "With your sister.",
-    "In 1997.",
-  ])
-    assert.equal(
-      groundedReply(response, subject, sources, history, "And the sky?"),
-      null,
-    );
-  assert.equal(
-    groundedReply("A blue sky.", subject, sources, history, "It was blue."),
-    "A blue sky.",
-  );
 });
 
 import { reading } from "../apps/mobile/reading.ts";

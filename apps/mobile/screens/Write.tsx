@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { Bubble, Copy, Field, toast, useLook } from "../kit";
+import { Bubble, Copy, Eyebrow, Field, Row, Way, toast, useLook } from "../kit";
+import { playlist, tracks } from "../context";
+import type { SongFor } from "./Music";
 import { Page, useNav } from "../nav";
 import { Record } from "../Materials";
 import * as store from "../store";
@@ -127,97 +129,131 @@ export function Write({
     </Page>
   );
 }
-export function SongPage({
-  table,
-  id,
-}: {
-  table: "boards" | "memories" | "parts";
-  id: number;
-}) {
+// Three ways to a song: this phone, one already kept here, or a link.
+export function SongPage({ table, id }: SongFor) {
   const nav = useNav();
   const { p } = useLook();
-  const [row] = nav.db.getAllSync<store.Song>(
+  const { db } = nav;
+  const [row] = db.getAllSync<store.Song>(
     `SELECT song,url FROM ${table} WHERE id=?`,
     id,
   );
-  const [title, name] = useState(row?.song || "");
-  const [url, link] = useState(row?.url || "");
+  const online = row?.url && !store.localSong(row.url) ? row : null;
+  const [title, name] = useState(online?.song || "");
+  const [url, link] = useState(online?.url || "");
+  const [pasting, paste] = useState(!!online);
   const [wrong, warn] = useState("");
   if (!row) return null;
+  const kept = playlist(tracks(db)).filter((t) => t.path);
+  const done = (song: string, to: string) => {
+    store.setSong(db, table, id, song, to);
+    nav.refresh();
+    nav.back();
+    toast(song + " is part of it now");
+  };
   return (
-    <Page
-      title="A song for it"
-      action={
-        <Bubble
-          kind="solid"
-          label="Save"
-          disabled={!title.trim() || !url.trim()}
-          press={() => {
-            try {
-              store.setSong(nav.db, table, id, title.trim(), url.trim());
-            } catch {
-              return warn(
-                "That link doesn’t look complete. Copy it again from your music app. It should begin with https://",
-              );
-            }
-            nav.refresh();
-            nav.back();
-            toast(title.trim() + " is part of it now");
-          }}
-        />
-      }
-    >
+    <Page title="A song for it">
       <View style={{ alignItems: "center" }}>
         <Record size={120} />
       </View>
-      <Copy>
-        In Spotify, YouTube Music or another app, choose Share, then Copy link.
-        Nothing plays or loads until you ask.
-      </Copy>
-      <Field
-        label="Song title"
-        placeholder="What is it called?"
-        value={title}
-        onChangeText={name}
-      />
-      <Field
-        label="Song link"
-        placeholder="Paste the link"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        value={url}
-        onChangeText={(v) => {
-          link(v);
-          warn("");
-        }}
-      />
-      {!!wrong && (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={{ color: p.ink, fontSize: 16, lineHeight: 24 }}
-        >
-          {wrong}
-        </Text>
+      {row.song && (
+        <Row style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
+          <Copy style={{ flex: 1 }}>{"Now: " + row.song}</Copy>
+          <Bubble
+            label="Remove"
+            press={() => {
+              const old = row;
+              if (!nav.save(() => store.setSong(db, table, id, null, null)))
+                return;
+              nav.back();
+              toast("Song removed", {
+                act: () =>
+                  nav.save(() =>
+                    store.setSong(db, table, id, old.song, old.url),
+                  ),
+              });
+            }}
+          />
+        </Row>
       )}
-      {row.url && (
-        <Bubble
-          kind="danger"
-          label="Remove this song"
-          press={() => {
-            const old = row;
-            if (!nav.save(() => store.setSong(nav.db, table, id, null, null)))
-              return;
-            nav.back();
-            toast("Song removed", {
-              act: () =>
-                nav.save(() =>
-                  store.setSong(nav.db, table, id, old.song, old.url),
-                ),
-            });
-          }}
+      <View>
+        <Way
+          icon="song"
+          label="Music on this phone"
+          detail={
+            table === "boards"
+              ? "Kept as a small memory of its own on this board"
+              : "Plays here in Storyview, even offline"
+          }
+          press={() => nav.go("music", { link: { table, id } })}
         />
+        <Way
+          icon="thread"
+          label="Paste a link"
+          detail="From Spotify, YouTube or another music app"
+          end={pasting ? "down" : "next"}
+          press={() => paste(!pasting)}
+        />
+      </View>
+      {pasting && (
+        <View style={{ gap: 12 }}>
+          <Copy style={{ fontSize: 14.5 }}>
+            In the music app, choose Share, then Copy link. Nothing loads until
+            you press play.
+          </Copy>
+          <Field
+            label="Song title"
+            placeholder="What is it called?"
+            value={title}
+            onChangeText={name}
+          />
+          <Field
+            label="Song link"
+            placeholder="Paste the link"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            value={url}
+            onChangeText={(v) => {
+              link(v);
+              warn("");
+            }}
+          />
+          {!!wrong && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ color: p.ink, fontSize: 16, lineHeight: 24 }}
+            >
+              {wrong}
+            </Text>
+          )}
+          <Bubble
+            kind="solid"
+            label="Save this song"
+            disabled={!title.trim() || !url.trim()}
+            press={() => {
+              try {
+                if (store.localSong(url.trim())) throw Error();
+                done(title.trim(), url.trim());
+              } catch {
+                warn(
+                  "That link doesn’t look complete. Copy it again from your music app. It should begin with https://",
+                );
+              }
+            }}
+          />
+        </View>
       )}
+      {kept.length > 0 && <Eyebrow>Already in Storyview</Eyebrow>}
+      {kept.slice(0, 20).map((t) => (
+        <Way
+          key={t.key}
+          icon="song"
+          label={t.title}
+          detail={t.artist || t.description}
+          press={() => nav.save(() => done(t.title, "print:" + t.path))}
+        />
+      ))}
     </Page>
   );
 }

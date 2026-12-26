@@ -37,3 +37,17 @@ Optional model, never bundled. [Qwen2.5 0.5B Instruct](https://huggingface.co/Qw
 apps/mobile/assets/brand holds the icon, adaptive layers, monochrome icon, notification icon and both splash images. All are original geometry drawn by make.mjs in that folder. No third-party artwork. icons.tsx is also original line work. The Voices chapter reuses the river artwork already listed and contains written fiction only.
 
 Added expo-notifications 58.1.12, expo-task-manager 58.0.17, expo-splash-screen 58.0.16 and expo-haptics 58.0.8, all MIT. expo-notifications brings Google's messaging library on Android. No Firebase project is configured and the app requests no push token.
+
+### Firefly models · 27 December 2026 · Claude
+
+Replaces both model entries above. Never bundled, downloaded on request, pinned by revision and SHA-256 in LocalAI.tsx.
+
+| File | Source | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| Qwen3.5-2B-Q4_K_M.gguf | unsloth/Qwen3.5-2B-GGUF @ f6d5376b | 1280835840 | aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223 |
+| mmproj-F16.gguf | same | 668227264 | 7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7 |
+| Qwen3.5-0.8B-Q4_0.gguf | ggml-org/Qwen3.5-0.8B-GGUF @ 1c0b5292 | 563036064 | 57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf |
+| mmproj-Qwen3.5-0.8B-Q8_0.gguf | same | 115923616 | 6c956be1be0cedf25f0c0452c0ec3d084608a5207ffca064f28ced88ace4d84d |
+| ggml-small-q5_1.bin | ggerganov/whisper.cpp @ 5359861c | 190085487 | ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb |
+
+Confirm each repository's licence and notices before release. Test speech, tones and tags were generated locally and are not in the repo. The YouTube screenshot shows Big Buck Bunny (Blender Foundation, CC BY 3.0) under an invented title. The scenes in the other screenshots are the project's own river artwork.

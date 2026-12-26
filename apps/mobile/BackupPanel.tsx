@@ -79,7 +79,7 @@ export function BackupPanel({
   return (
     <>
       {info(
-        "Backups are manual. Each copy includes every board, note, letter, media file, song link and saved location. It excludes settings, unfinished drafts, visit invitations and Firefly.",
+        "Backups are manual. Each copy includes every board, note, letter, media file, song link and saved location. It excludes settings, unfinished drafts, visit invitations, Firefly’s models, what Firefly noticed and your conversations with it.",
       )}
       {info(
         "Your recovery code unlocks your copies. Anyone with it can read them. Store it separately in a password manager. There is no reset.",

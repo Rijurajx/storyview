@@ -103,3 +103,25 @@ Not tested: a real arrival, departure and delivered notification. The permission
 - Music, river and touches rendered offline: peak 0.42 or lower, no clipping. That render found a defect, now fixed: short paper sounds contained invalid samples, which would have silenced the page.
 
 Not tested: listening by ear, on speakers or headphones. Safari, Firefox, real phones, touch dragging and screen readers.
+
+## Firefly and music · 27 December 2026 · Claude
+
+`npm run check` clean, `npm test` 35/35, iOS JS export passed, ARM64 release built. Android 14 AOSP emulator, 8 GB, invented content only. The model files were copied in and matched the pinned hashes on the Mac. The in-app download was not run.
+
+**Passed on the emulator**
+- System photo picker (photo and video), a gallery app opened directly, a recording from Files, and the phone's music list with its permission prompt.
+- A song on a photo and on a board. [The small bar and Now playing](evidence/firefly-player.png), [music on this phone](evidence/firefly-music.png). Playback went on from the home screen and with the screen off, and system pause and play worked.
+- [YouTube in the player](evidence/firefly-youtube.png), after its notice.
+- Full model: photo, four-frame video, songs and speech were read. A synthetic voice recording came back word for word, and Firefly later quoted it when asked. [A talk](evidence/firefly-talk.png), [at night](evidence/firefly-night.png).
+- Its question card on Boards, talks remembered after a restart, forgetting one talk only, a private board unknown to it, and the danger reply, which was not stored. Notice permission prompt.
+- Light model alone after removing the full one. Memory in use was about 1.6 GB, against about 3 GB for full.
+
+**Known limits**
+- The full model calls the half-folded paper boat an "airplane". A caption or correction fixes it.
+- The light model's free replies can be shallow or odd, for example "It is a very sweet way to tell him how much he means". Facts it was asked for were right in this run.
+- Sentences are checked against listed ideas, not full meaning, so an invented detail can still pass.
+- A song is known by its name, measured sound and clear words, not its meaning.
+- Timings were not recorded as evidence. Another emulator was using the Mac.
+
+**Not tested**
+A real phone (speed, heat, memory pressure), the Google Photos app itself, Spotify playback, a delivered notice, the in-app model download and resume, upgrading a real v5 library on a device (covered in Node), audible quality, TalkBack, and any native iOS run.

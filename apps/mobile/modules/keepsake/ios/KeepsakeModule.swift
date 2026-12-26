@@ -26,8 +26,9 @@ public class KeepsakeModule: Module {
       while let bytes = try input.read(upToCount: 262144), !bytes.isEmpty { hash.update(data: bytes) }
       return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
-    AsyncFunction("speech") { (uri: String) throws -> String in
+    AsyncFunction("speech") { (uri: String, from: Double) throws -> String in
       let asset = AVURLAsset(url: try self.local(uri))
+      if from > 0 && from >= asset.duration.seconds { return "" }
       let reader = try AVAssetReader(asset: asset)
       guard let track = asset.tracks(withMediaType: .audio).first else { throw CocoaError(.fileReadCorruptFile) }
       let out = AVAssetReaderTrackOutput(track: track, outputSettings: [
@@ -36,7 +37,7 @@ public class KeepsakeModule: Module {
         AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
         AVLinearPCMIsNonInterleaved: false
       ])
-      reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: 120, preferredTimescale: 16000))
+      reader.timeRange = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 16000), duration: CMTime(seconds: 120, preferredTimescale: 16000))
       guard reader.canAdd(out) else { throw CocoaError(.fileReadUnsupportedScheme) }
       reader.add(out)
       guard reader.startReading() else { throw CocoaError(.fileReadCorruptFile) }
@@ -48,10 +49,29 @@ public class KeepsakeModule: Module {
         guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: size, destination: &buffer) == noErr else { throw CocoaError(.fileReadCorruptFile) }
         bytes.append(contentsOf: buffer)
       }
-      guard reader.status == .completed, bytes.count >= 8000,
+      guard reader.status == .completed else { throw CocoaError(.fileReadCorruptFile) }
+      guard bytes.count >= 8000,
         bytes.withUnsafeBytes({ $0.bindMemory(to: Int16.self).contains { abs(Int($0)) > 80 } })
-      else { throw CocoaError(.fileReadCorruptFile) }
+      else { return "" }
       return bytes.base64EncodedString()
     }
+    Function("memory") { () -> Double in Double(ProcessInfo.processInfo.physicalMemory) }
+    AsyncFunction("tags") { (uri: String) throws -> [String: String?] in
+      let items = AVURLAsset(url: try self.local(uri)).commonMetadata
+      func text(_ key: AVMetadataIdentifier) -> String? {
+        AVMetadataItem.metadataItems(from: items, filteredByIdentifier: key).first?.stringValue
+      }
+      let art = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: .commonIdentifierArtwork).first?.dataValue
+      return [
+        "title": text(.commonIdentifierTitle), "artist": text(.commonIdentifierArtist),
+        "album": text(.commonIdentifierAlbumName),
+        "art": art.flatMap { $0.count <= 3000000 ? "data:image/jpeg;base64," + $0.base64EncodedString() : nil }
+      ]
+    }
+    // Apple gives no file for songs in the Music app, so iPhone uses Files.
+    AsyncFunction("songs") { () -> [[String: String]] in [] }
+    Function("galleries") { 0 }
+    AsyncFunction("gallery") { () -> [[String: String]] in [] }
+    AsyncFunction("bring") { (_: String, _: String) throws in throw CocoaError(.fileReadUnsupportedScheme) }
   }
 }

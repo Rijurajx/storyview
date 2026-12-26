@@ -15,6 +15,7 @@ import { File } from "expo-file-system";
 import { Action, Alert, Copy, Drift, Title, useLook } from "./kit";
 import { Icon } from "./icons";
 import { useGuard } from "./nav";
+import { deck, restAudio } from "./deck";
 import { makeMedia } from "./media";
 import { now, type Media } from "./store";
 
@@ -59,6 +60,8 @@ export function Capture({
   };
   useEffect(() => {
     live.current = true;
+    // Nothing plays over a recording.
+    deck.pause();
     const listener = AppState.addEventListener("change", (s) => {
       if (s === "active") return;
       view.current?.stopRecording();
@@ -69,7 +72,7 @@ export function Capture({
       listener.remove();
       clear();
       if (taping.current) recorder.stop().catch(() => {});
-      setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      void restAudio();
     };
   }, [recorder]);
   // A call, a lock or another app ends the recording but never discards it.
@@ -93,7 +96,7 @@ export function Capture({
     } catch {
     } finally {
       roll(false);
-      setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      void restAudio();
     }
   }
   useGuard(() => {
@@ -159,13 +162,13 @@ export function Capture({
           taping.current = false;
           await recorder.stop();
           roll(false);
-          await setAudioModeAsync({ allowsRecording: false });
+          await restAudio();
           if (!recorder.uri) throw Error();
           review(recorder.uri);
         } else {
           await setAudioModeAsync({
             allowsRecording: true,
-            playsInSilentMode: false,
+            playsInSilentMode: true,
           });
           await recorder.prepareToRecordAsync();
           recorder.record();
@@ -186,7 +189,7 @@ export function Capture({
       }
     } catch {
       roll(false);
-      await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      await restAudio();
       if (live.current)
         Alert.alert(
           "Couldn’t capture this moment",

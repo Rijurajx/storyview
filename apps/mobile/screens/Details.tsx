@@ -237,7 +237,6 @@ export function Details({
       {part?.path && (
         <ReadMedia
           part={part}
-          p={p}
           accept={(v) =>
             set((c) => ({
               ...c,

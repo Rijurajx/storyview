@@ -13,7 +13,7 @@ export const seasons = [
   "Winter",
 ] as const;
 export type Season = (typeof seasons)[number];
-// Chosen by the person who was there. Never inferred, never sent to a model.
+// Chosen by the person who was there. Never inferred by the app.
 export const feelings = [
   "Warm",
   "Calm",
@@ -24,7 +24,7 @@ export const feelings = [
 ] as const;
 export type Feeling = (typeof feelings)[number];
 export type Song = { song: string | null; url: string | null };
-export type Board = Song & { id: number; title: string };
+export type Board = Song & { id: number; title: string; hidden?: number };
 export type Moment = {
   stamp: string | null;
   place_id: number | null;
@@ -69,12 +69,12 @@ export function transaction(db: DB, action: () => void) {
     throw error;
   }
 }
-export function initialize(db: DB, target: 1 | 2 | 3 | 4 | 5 = 5) {
+export function initialize(db: DB, target: 1 | 2 | 3 | 4 | 5 | 6 = 6) {
   db.execSync("PRAGMA foreign_keys=ON");
   const version = db.getAllSync<{ user_version: number }>(
     "PRAGMA user_version",
   )[0].user_version;
-  if (version > 5) throw Error("Newer library");
+  if (version > 6) throw Error("Newer library");
   if (!version)
     transaction(db, () => {
       db.execSync(`
@@ -145,6 +145,16 @@ export function initialize(db: DB, target: 1 | 2 | 3 | 4 | 5 = 5) {
  CREATE TABLE visits(id INTEGER PRIMARY KEY,place INTEGER NOT NULL UNIQUE REFERENCES places,arrived INTEGER NOT NULL,departed INTEGER,due INTEGER,notice TEXT);
  CREATE TABLE drafts(key TEXT PRIMARY KEY,memory INTEGER NOT NULL REFERENCES memories,kind TEXT NOT NULL,body TEXT,path TEXT UNIQUE,stamp TEXT,updated INTEGER NOT NULL);
  PRAGMA user_version=5;`),
+    );
+  if (version < 6 && target >= 6)
+    transaction(db, () =>
+      db.execSync(`
+ ALTER TABLE boards ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+ CREATE TABLE readings(part INTEGER PRIMARY KEY REFERENCES parts ON DELETE CASCADE,text TEXT NOT NULL,model TEXT NOT NULL,mine INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE talks(id INTEGER PRIMARY KEY,subject TEXT NOT NULL,user TEXT,reply TEXT NOT NULL,made INTEGER NOT NULL);
+ CREATE INDEX talk_subject ON talks(subject,id);
+ CREATE TABLE asked(memory INTEGER PRIMARY KEY REFERENCES memories ON DELETE CASCADE,made INTEGER NOT NULL);
+ PRAGMA user_version=6;`),
     );
 }
 const quoted = (words: readonly string[]) =>
@@ -225,6 +235,9 @@ export function connect(
     Math.max(a, b),
   );
 }
+export const localSong = (url: string | null) =>
+  /^print:([a-z0-9-]+\.(?:mp3|wav|m4a|ogg|aac|flac))$/.exec(url || "")?.[1] ??
+  null;
 export function setSong(
   db: DB,
   target: "boards" | "parts" | "memories",
@@ -233,6 +246,16 @@ export function setSong(
   url: string | null,
 ) {
   if (song !== null || url !== null) {
+    if (song?.trim() && url && localSong(url)) {
+      // A song from this phone. The file belongs to a part, never to the link.
+      db.runSync(
+        `UPDATE ${target} SET song=?,url=? WHERE id=?${target === "parts" ? " AND path IS NOT NULL" : ""}`,
+        song,
+        url,
+        id,
+      );
+      return;
+    }
     if (
       !song?.trim() ||
       !url ||
@@ -267,6 +290,11 @@ export async function importPhoto(
   });
 }
 export function reconcile(db: DB, files: Files) {
+  // A linked song whose file was let go for good.
+  for (const table of ["boards", "memories", "parts"])
+    db.runSync(
+      `UPDATE ${table} SET song=NULL,url=NULL WHERE url LIKE 'print:%' AND substr(url,7) NOT IN (SELECT path FROM parts WHERE path IS NOT NULL)`,
+    );
   const referenced = new Set(
     db
       .getAllSync<{ path: string }>(
@@ -275,14 +303,21 @@ export function reconcile(db: DB, files: Files) {
       .map((p) => p.path),
   );
   const interruptedModels = new Set([
-    "speech.bin.tmp",
-    "sight.gguf.tmp",
-    "lens.gguf.tmp",
-    "firefly-v1.gguf.tmp",
     "firefly-download.tmp",
+    // The first, smaller models. Nothing uses them now.
+    ...["speech.bin", "sight.gguf", "lens.gguf", "firefly-v1.gguf"].flatMap(
+      (n) => [n, n + ".tmp"],
+    ),
   ]);
-  for (const name of files.names()) {
-    if (interruptedModels.has(name)) {
+  const names = files.names();
+  // A paused download leaves a note beside it. Without one it can't go on.
+  const waiting = new Set(names.filter((n) => n.endsWith(".resume")));
+  for (const name of names) {
+    if (
+      interruptedModels.has(name) ||
+      (/^model-.+\.tmp$/.test(name) &&
+        !waiting.has(name.replace(/tmp$/, "resume")))
+    ) {
       files.remove(name);
       continue;
     }
@@ -482,7 +517,15 @@ function take(db: DB, files: Files, steps: [string, string][], id: number) {
   } satisfies Removal;
 }
 export const takePart = (db: DB, files: Files, id: number) =>
-  take(db, files, [["parts", "id=?"]], id);
+  take(
+    db,
+    files,
+    [
+      ["readings", "part=?"],
+      ["parts", "id=?"],
+    ],
+    id,
+  );
 export const takeMemory = (db: DB, files: Files, id: number) =>
   take(
     db,
@@ -490,6 +533,9 @@ export const takeMemory = (db: DB, files: Files, id: number) =>
     [
       ["threads", "?1 IN (a,b)"],
       ["drafts", "memory=?"],
+      ["talks", "subject='memory:'||CAST(? AS INTEGER)"],
+      ["asked", "memory=?"],
+      ["readings", "part IN (SELECT id FROM parts WHERE memory=?)"],
       ["parts", "memory=?"],
       ["memories", "id=?"],
     ],
@@ -503,6 +549,12 @@ export const takeBoard = (db: DB, files: Files, id: number) => {
     [
       ["threads", "board=?"],
       ["drafts", inside],
+      [
+        "talks",
+        "subject='board:'||CAST(?1 AS INTEGER) OR subject IN (SELECT 'memory:'||id FROM memories WHERE board=?1)",
+      ],
+      ["asked", inside],
+      ["readings", `part IN (SELECT id FROM parts WHERE ${inside})`],
       ["parts", inside],
       ["memories", "board=?"],
       ["boards", "id=?"],

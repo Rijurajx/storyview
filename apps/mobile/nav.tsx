@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { open } from "./library";
 import { Icon } from "./icons";
 import { Bubble, Round, Title, spring, useLook } from "./kit";
+import { trackOf, useDeck } from "./deck";
 import {
   browsing,
   tabs,
@@ -298,6 +299,7 @@ export function Page({
   const { back } = useHere();
   const nav = useNav();
   const edge = useSafeAreaInsets();
+  const playing = useDeck((s) => !!trackOf(s)?.path);
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <View
@@ -347,7 +349,7 @@ export function Page({
             padding: 22,
             paddingTop: 8,
             gap: 16,
-            paddingBottom: edge.bottom + 130,
+            paddingBottom: edge.bottom + 130 + (playing ? 62 : 0),
             width: "100%",
             maxWidth: 640,
             alignSelf: "center",

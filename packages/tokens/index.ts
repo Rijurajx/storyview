@@ -32,6 +32,9 @@ export const defaults = {
   touch: true,
   table: true,
   welcomed: false,
+  // Firefly may begin a conversation on Boards, and may send a rare notice.
+  wonder: true,
+  reach: false,
 };
 export type Settings = typeof defaults;
 export function restore(raw: string | null) {

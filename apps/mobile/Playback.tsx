@@ -1,52 +1,59 @@
-import React, { useEffect, useState } from "react";
-import { AppState, Linking, Text, View } from "react-native";
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import React, { useEffect } from "react";
+import { AppState, Text, View } from "react-native";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { WebView } from "react-native-webview";
-import { Action, Alert, type Palette } from "./kit";
+import { Action, type Palette } from "./kit";
+import type { Track } from "./context";
+import { deck, trackOf, useDeck } from "./deck";
 import { Record } from "./Materials";
-import { playerFor } from "./context";
 import type { Part } from "./store";
 import { photo } from "./library";
 const clock = (s = 0) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 type Props = {
-  part: Pick<Part, "kind" | "path">;
+  part: Pick<Part, "kind" | "path"> & Partial<Part>;
   p: Palette;
   volume: number;
   unmute: () => void;
 };
 function AudioClip({ part, p, volume, unmute }: Props) {
-  const player = useAudioPlayer({ uri: photo(part.path!).uri });
-  const state = useAudioPlayerStatus(player);
-  useEffect(() => {
-    player.volume = volume;
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active") player.pause();
-    });
-    return () => sub.remove();
-  }, [player, volume]);
+  const key = "file-" + part.path;
+  const here = useDeck((s) => trackOf(s)?.key === key);
+  const playing = useDeck((s) => here && s.playing);
+  const time = useDeck((s) => (here ? Math.floor(s.time) : 0));
+  const length = useDeck((s) => (here ? s.length : 0));
+  const failed = useDeck((s) => here && s.failed);
+  const [title, artist] = (part.caption || "").split("\n");
+  const track: Track = {
+    key,
+    board: 0,
+    memory: part.memory || 0,
+    part: part.id || 0,
+    description: part.kind === "voice" ? "Your voice" : "From this phone",
+    title: title || (part.kind === "voice" ? "Voice note" : "Recording"),
+    artist: artist || null,
+    url: null,
+    path: part.path!,
+    cover: null,
+  };
   return (
     <>
       <Record size={120} />
       <Text style={{ color: p.ink, fontSize: 18 }}>
-        {clock(state.currentTime)} / {clock(state.duration)}
+        {clock(time) + (length ? " / " + clock(length) : "")}
       </Text>
+      {failed && (
+        <Text style={{ color: p.soft, fontSize: 16, textAlign: "center" }}>
+          This file can’t be played. Try an unprotected MP3, WAV or M4A.
+        </Text>
+      )}
       <Action
         p={p}
         solid
-        label={!volume ? "Turn sound on" : state.playing ? "Pause" : "Play"}
-        press={async () => {
+        label={!volume ? "Turn sound on" : playing ? "Pause" : "Play"}
+        press={() => {
           if (!volume) return unmute();
-          if (state.playing) return player.pause();
-          if (!state.isLoaded)
-            return Alert.alert(
-              "Audio unavailable",
-              "Try an unprotected MP3, WAV or M4A file.",
-            );
-          if (state.didJustFinish || state.currentTime >= state.duration)
-            await player.seekTo(0);
-          player.play();
+          if (playing) deck.pause();
+          else deck.play([track]);
         }}
       />
     </>
@@ -62,7 +69,14 @@ function VideoClip({ part, p, volume, unmute }: Props) {
     const sub = AppState.addEventListener("change", (s) => {
       if (s !== "active") player.pause();
     });
-    return () => sub.remove();
+    // A video and a song never talk over each other.
+    const on = player.addListener("playingChange", (e) => {
+      if (e.isPlaying) deck.pause();
+    });
+    return () => {
+      sub.remove();
+      on.remove();
+    };
   }, [player, volume]);
   return (
     <>
@@ -85,80 +99,5 @@ export function Playback(props: Props) {
         <AudioClip {...props} />
       )}
     </View>
-  );
-}
-export function OnlineSong({ url, p }: { url: string; p: Palette }) {
-  const provider = playerFor(url);
-  const [loaded, load] = useState(false);
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active") load(false);
-    });
-    return () => sub.remove();
-  }, []);
-  return (
-    <>
-      <Text selectable style={{ color: p.soft }}>
-        {url}
-      </Text>
-      {provider && (
-        <>
-          <Text style={{ color: p.ink, lineHeight: 24, fontSize: 16 }}>
-            Loading {provider.name} connects to its servers and shares the track
-            ID and network information. Its own controls and playback
-            restrictions apply. Storyview mute does not control this player.
-          </Text>
-          {loaded && (
-            <View
-              style={{
-                marginHorizontal: -18,
-                height: provider.name === "Spotify" ? 190 : 270,
-              }}
-            >
-              <WebView
-                incognito
-                allowFileAccess={false}
-                allowsInlineMediaPlayback
-                mediaPlaybackRequiresUserAction
-                mixedContentMode="never"
-                thirdPartyCookiesEnabled={false}
-                originWhitelist={["*"]}
-                setSupportMultipleWindows={false}
-                source={{
-                  uri: provider.src,
-                }}
-                onShouldStartLoadWithRequest={(r) =>
-                  r.url === provider.src ||
-                  r.url === "about:blank" ||
-                  (r.isTopFrame === false && r.url.startsWith("https://"))
-                }
-                onError={() => {
-                  load(false);
-                  Alert.alert("Player unavailable", "Try the external link.");
-                }}
-              />
-            </View>
-          )}
-          <Action
-            p={p}
-            solid
-            label={
-              loaded ? "Close player" : "Load " + provider.name + " player"
-            }
-            press={() => load(!loaded)}
-          />
-        </>
-      )}
-      <Action
-        p={p}
-        label="Open in another app ↗"
-        press={() => {
-          load(false);
-          Linking.openURL(url).catch(() =>
-            Alert.alert("Couldn’t open this link"),
-          );
-        }}
-      />
-    </>
   );
 }

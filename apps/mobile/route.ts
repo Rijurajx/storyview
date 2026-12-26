@@ -18,8 +18,9 @@ export type Params = {
   held: { key: string };
   details: { table: "memories" | "parts"; id: number };
   song: { table: Owner; id: number };
-  online: { title: string; url: string };
-  firefly: { subject: Subject };
+  playing: {};
+  music: { memory?: number; link?: { table: Owner; id: number } };
+  firefly: { subject: Subject; opener?: string };
   visit: { place: number };
   settings: {};
   models: {};

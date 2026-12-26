@@ -88,22 +88,26 @@ Regenerate the icon and splash with `node apps/mobile/assets/brand/make.mjs`.
 ## Making a memory
 
 1. Open **Boards**, create a board and add a memory, or open **Paper boats** inside a sample board.
-2. Use **＋** as often as you like. Capture a photo or short video, choose photos or videos, browse Files for local audio, record your voice, write or add a letter. Online storage appears only through installed system providers. Choose the files individually. A provider may download your selections.
-3. Tap **When?** or **Where?**, or open an attachment and tap its details. Choose a year, month, day or time, and name a place. You can also save the exact spot. Add a caption to tell Firefly what matters. Link a song on the board, memory or media. Provider playback requires a separate network action and may be unavailable.
-4. Revisit entries from **Moments**, **Places** or **Songs**. Tie memories together from **⋯** or on the table. In **Sit with this memory** optionally download the verified 398 MB model. Select up to five details including any from one direct thread. Tap the focus, ask a question, then keep your own words as a note. Each visit starts with access off.
+2. Use **＋** as often as you like. Capture a photo or short video, choose photos or videos, open another gallery such as Google Photos (Android), browse Files for photos, videos and recordings, add music, record your voice, write or add a letter. Online storage appears only through installed system providers. Choose the files individually. A provider may download your selections.
+3. Tap **When?** or **Where?**, or open an attachment and tap its details. Choose a year, month, day or time, and name a place. You can also save the exact spot. Add a caption to tell Firefly what matters. Link a song on the board, memory or media. See Songs and the player below.
+4. Revisit entries from **Moments**, **Places** or **Songs**. Tie memories together from **⋯** or on the table. In **Sit with this memory** you can talk with the optional Firefly, then keep your own words as a note.
 5. In **Settings → Backup & restore**, generate and save a random recovery code separately. Save an encrypted file to a dedicated folder. Restore with the same code to add copies. Never use a memorable substitute or lose the code. There is no reset. External copies survive local edits and removal.
 
 For the optional account prototype, read [the private deployment notes](services/README.md). Test separately with `node services/check-vault.mjs` on loopback.
 
-## Optional on-device AI
+## Firefly, the optional on-device AI
 
-Use an updated native build. The local Expo module lives in apps/mobile/modules/keepsake and must remain in source control. Rebuild both native projects after adding it. The website never opens the mobile library.
+Use a native build. The local module in apps/mobile/modules/keepsake must stay in source control, and native projects need rebuilding after it changes.
 
-1. Open **Settings → On-device AI**. Install just the models you want. Voice is 44 MB, Photos & film is 279 MB and Firefly is 398 MB. Allow additional room for staging and inference. These models need no account. Downloads contact Hugging Face. Removal is on the same screen.
-2. To install from Files offline, transfer the exact supported files from a trusted machine. Use [Whisper ggml-tiny-q8_0.bin](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1), [SmolVLM-256M-Instruct-Q8_0.gguf and its matching Q8_0 mmproj](https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/tree/b9e4379657e1450d04d02eec8e345667265b0a00), or [Qwen2.5-0.5B-Instruct-Q4_K_M.gguf](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/tree/41ba88dbac95fed2528c92514c131d73eb5a174b). The app checks the size and digest of each. Choose **Install verified models from Files**. Select both vision files together.
-3. Open the attachment and tap its date, place or caption. In **When & where** choose a description or transcription. Videos support three separate frames and speech. Voice processing covers the first two minutes. Correct the draft, tap **Append to caption**, then **Save details**. Saved text is included in manual backups.
-4. In a memory choose **Sit with this memory**. From **Places** select a name and choose **Talk to**. From **Songs** choose **Talk to** under the track. Choose a tone and optionally use **Choose details** to include up to five passages. The model gets the subject name, selected passages and recent turns. Streaming providers and audio tracks are never fetched for chat.
-5. Write or tap **Record a message**, review the transcript and tap **Send on this device**. Replies appear as text with optional playback. The first microphone permission prompt can clear chat on Android. The tone persists. Conversation clears when leaving or backgrounding. Keep your words as a note before leaving. Responses are creative and may invent details. Check against the source.
+1. Open **Settings → Models & what it has seen**. Choose **Firefly, full** (1.9 GB, for phones with 6 GB of memory or more) or **Firefly, light** (679 MB). **Listening** (190 MB) turns voice into text. The app suggests a size for the phone. Downloads come from Hugging Face, can pause and resume, and are checked against a pinned SHA-256. Removal is on the same page.
+2. To install offline, copy the exact files listed in [ASSETS.md](docs/ASSETS.md) to the phone and choose **Add model files from this phone**.
+3. Talk from a memory (**Sit with this memory**), a board (**⋯ → Talk about this board**), a place, a song, or **Talk with Firefly** on Boards. It looks at anything new first. **Look at all now** on the models page does everything at once.
+4. **⋯ → What Firefly knows here** shows exactly what it reads. Open an attachment's details to correct what it saw or heard. **Keep it from Firefly** on a board makes that board private.
+5. Conversations are kept on the phone until you choose **Forget**. They are not in backups. Firefly can be wrong, and says it is an AI.
+
+## Songs and the player
+
+**＋ → Music** lists the music on the phone (Android asks for audio access) or opens Files. A memory, photo or board can also carry a song: **Give it a song**, then pick a file or paste a link. Files play in Storyview's own player, with a small bar above the tabs, and continue in the background and on the lock screen. YouTube and Spotify links play in the same page through each service's official embedded player, only after you press play, and stop when the page closes. Other links open their own app.
 
 ## Listening to Firefly
 

@@ -1,9 +1,17 @@
 import { getDocumentAsync } from "expo-document-picker";
+import { useKeepAwake } from "expo-keep-awake";
 import React, { useEffect, useState, useRef } from "react";
 import { AppState, Text, View } from "react-native";
 import { requireNativeModule } from "expo";
-import { File, Paths } from "expo-file-system";
-import { Action, Alert, type Palette } from "./kit";
+import { DownloadTask, File, Paths } from "expo-file-system";
+import { Alert, Bubble, Card, Copy, Row, Title, useLook } from "./kit";
+export type DeviceSong = {
+  uri: string;
+  title: string;
+  artist: string | null;
+  name: string;
+  seconds: number;
+};
 export const native = requireNativeModule<{
   speak: (
     text: string,
@@ -13,52 +21,96 @@ export const native = requireNativeModule<{
   ) => Promise<string>;
   stopSpeaking: () => Promise<void>;
   digest: (uri: string) => Promise<string>;
-  speech: (uri: string) => Promise<string>;
+  // Up to two minutes of 16 kHz sound from the given second. Empty is silence.
+  speech: (uri: string, from: number) => Promise<string>;
+  memory: () => number;
+  tags: (
+    uri: string,
+  ) => Promise<Record<"title" | "artist" | "album" | "art", string | null>>;
+  songs: () => Promise<DeviceSong[]>;
+  // How many gallery apps can be opened directly, and a visit to one of them.
+  galleries: () => number;
+  gallery: () => Promise<{ uri: string; type: string; taken: string | null }[]>;
+  bring: (uri: string, to: string) => Promise<void>;
 }>("Keepsake");
-const visionRoot =
-  "ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/b9e4379657e1450d04d02eec8e345667265b0a00/";
+// Name, pinned source, exact size and SHA-256 of every model file.
 const files = {
-  chat: [
-    "firefly-v1.gguf",
-    "bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/41ba88dbac95fed2528c92514c131d73eb5a174b/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
-    397808192,
-    "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
+  full: [
+    "model-full.gguf",
+    "unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
+    1280835840,
+    "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
   ],
-  sight: [
-    "sight.gguf",
-    visionRoot + "SmolVLM-256M-Instruct-Q8_0.gguf",
-    175054528,
-    "2a31195d3769c0b0fd0a4906201666108834848db768af11de1d2cef7cd35e65",
+  fullEyes: [
+    "model-full-eyes.gguf",
+    "unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf",
+    668227264,
+    "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7",
   ],
-  lens: [
-    "lens.gguf",
-    visionRoot + "mmproj-SmolVLM-256M-Instruct-Q8_0.gguf",
-    103769856,
-    "7e943f7c53f0382a6fc41b6ee0c2def63ba4fded9ab8ed039cc9e2ab905e0edd",
+  light: [
+    "model-light.gguf",
+    "ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q4_0.gguf",
+    563036064,
+    "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf",
   ],
-  voice: [
-    "speech.bin",
-    "ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q8_0.bin",
-    43537433,
-    "c2085835d3f50733e2ff6e4b41ae8a2b8d8110461e18821b09a15c40c42d1cca",
+  lightEyes: [
+    "model-light-eyes.gguf",
+    "ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/mmproj-Qwen3.5-0.8B-Q8_0.gguf",
+    115923616,
+    "6c956be1be0cedf25f0c0452c0ec3d084608a5207ffca064f28ced88ace4d84d",
+  ],
+  ears: [
+    "model-ears.bin",
+    "ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+    190085487,
+    "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
   ],
 } as const;
 type Asset = keyof typeof files;
-const groups = {
-  voice: ["voice"],
-  sight: ["sight", "lens"],
-  chat: ["chat"],
-} as const;
-type Pack = keyof typeof groups;
-const names = {
-  chat: "Firefly · Qwen 2.5 · 398 MB",
-  sight: "Photos & film · SmolVLM · 279 MB",
-  voice: "Voice · Whisper tiny · 44 MB",
+export type Mind = "full" | "light";
+export type Pack = Mind | "ears";
+const groups: Record<Pack, Asset[]> = {
+  full: ["full", "fullEyes"],
+  light: ["light", "lightEyes"],
+  ears: ["ears"],
 };
-export const model = (k: Asset) =>
-  new File(Paths.document, "prints", files[k][0]);
+const size = (pack: Pack) => groups[pack].reduce((n, k) => n + files[k][2], 0);
+const spoken = (bytes: number) =>
+  bytes > 950e6
+    ? (bytes / 1e9).toFixed(1) + " GB"
+    : Math.round(bytes / 1e6) + " MB";
+const about: Record<Pack, [string, string]> = {
+  full: [
+    "Firefly, full",
+    "Understands more, and listens better. For phones with 6 GB of memory or more.",
+  ],
+  light: [
+    "Firefly, light",
+    "Quicker and smaller. Simpler replies, and it misses more in photos.",
+  ],
+  ears: [
+    "Listening",
+    "Turns voice notes and spoken words into text, in many languages.",
+  ],
+};
+const local = (name: string) => new File(Paths.document, "prints", name);
+export const model = (k: Asset) => local(files[k][0]);
 const has = (k: Asset) => model(k).size === files[k][2];
 export const ready = (pack: Pack) => groups[pack].every(has);
+export const mindReady = (): Mind | null =>
+  ready("full") ? "full" : ready("light") ? "light" : null;
+export const mindFiles = (m: Mind) => ({
+  words: model(m).uri,
+  eyes: model(m === "full" ? "fullEyes" : "lightEyes").uri,
+});
+// Phones report a little less memory than is printed on the box.
+export const suggested = (): Mind => {
+  try {
+    return native.memory() > 5.2e9 ? "full" : "light";
+  } catch {
+    return "light";
+  }
+};
 let locked = false;
 export type Job = {
   check: () => void;
@@ -109,17 +161,80 @@ export function useJob() {
   }
   return { status, cancel, run };
 }
+// Checks a finished file before it is ever opened.
+async function fetchPack(pack: Pack, job: Job) {
+  let before = groups[pack].reduce((n, k) => n + (has(k) ? files[k][2] : 0), 0);
+  const total = size(pack);
+  for (const key of groups[pack]) {
+    job.check();
+    if (has(key)) continue;
+    const [name, url, bytes, hash] = files[key];
+    const temp = local(name + ".tmp");
+    const note = local(name + ".resume");
+    const progress = (written: number) => {
+      try {
+        job.status(
+          `${about[pack][0]} · ${Math.floor(((before + written) * 100) / total)}% of ${spoken(total)}`,
+        );
+      } catch {}
+    };
+    progress(temp.exists ? temp.size : 0);
+    if (Paths.availableDiskSpace < bytes - (temp.size || 0) + 150e6)
+      throw Error("Space");
+    const options = {
+      onProgress: (p: { bytesWritten: number }) => progress(p.bytesWritten),
+    };
+    let task: DownloadTask;
+    let resumed = false;
+    try {
+      if (!note.exists || !temp.exists) throw Error();
+      task = DownloadTask.fromSavable(JSON.parse(note.textSync()), options);
+      resumed = true;
+    } catch {
+      if (temp.exists) temp.delete();
+      task = new DownloadTask("https://huggingface.co/" + url, temp, options);
+    }
+    if (note.exists) note.delete();
+    job.stop = () => task.pause();
+    let kept: unknown = null;
+    try {
+      kept = await (resumed ? task.resumeAsync() : task.downloadAsync());
+      job.stop = undefined;
+      if (!kept) {
+        // Paused, by hand or by leaving. The part already here is kept.
+        note.write(JSON.stringify(task.savable()));
+        throw Error("Paused");
+      }
+      job.status("Checking the download…");
+      if (temp.size !== bytes || (await native.digest(temp.uri)) !== hash) {
+        kept = null;
+        throw Error("Changed");
+      }
+      job.check();
+      if (model(key).exists) model(key).delete();
+      temp.moveSync(model(key));
+      before += bytes;
+    } catch (e) {
+      if (!note.exists && temp.exists) temp.delete();
+      throw e;
+    }
+  }
+}
+function Awake() {
+  useKeepAwake();
+  return null;
+}
 export function Models({
-  p,
-  only,
   changed,
+  only,
 }: {
-  p: Palette;
   only?: Pack;
   changed?: () => void;
 }) {
+  const { p } = useLook();
   const { status, cancel, run } = useJob();
   const [, update] = useState(0);
+  const best = suggested();
   const refresh = () => {
     update((t) => t + 1);
     changed?.();
@@ -136,7 +251,7 @@ export function Models({
       try {
         await run(async (job) => {
           for (const file of copies) {
-            job.status("Checking selected files…");
+            job.status("Checking the files…");
             const key = (Object.keys(files) as Asset[]).find(
               (k) => files[k][2] === file.size,
             );
@@ -151,7 +266,7 @@ export function Models({
             if (model(key).exists) model(key).delete();
             file.moveSync(model(key));
           }
-        }, "Choose the exact supported model files. Verified files already installed are kept.");
+        }, "Choose the exact model files named in the project guide. Files already added are kept.");
       } finally {
         for (const file of copies)
           if (file.uri.startsWith(Paths.cache.uri) && file.exists)
@@ -159,125 +274,107 @@ export function Models({
         refresh();
       }
     } catch {
-      Alert.alert("Couldn’t open model files.");
+      Alert.alert("Those files didn’t open");
     }
   }
-  async function fetchAll(packs: Pack[], job: Job) {
-    for (const pack of packs)
-      for (const key of groups[pack]) {
-        job.check();
-        if (has(key)) continue;
-        const [name, url, size, hash] = files[key];
-        const temp = new File(Paths.document, "prints", name + ".tmp");
-        if (temp.name === name + ".tmp" && temp.exists) temp.delete();
-        if (Paths.availableDiskSpace < size + 50000000) throw Error();
-        try {
-          job.status("Downloading " + names[pack]);
-          const task = File.createDownloadTask(
-            "https://huggingface.co/" + url,
-            temp,
-            {
-              onProgress: ({ bytesWritten }) => {
-                try {
-                  job.status(
-                    names[pack] +
-                      " · " +
-                      Math.floor((bytesWritten * 100) / size) +
-                      "%",
-                  );
-                } catch {}
-              },
-            },
-          );
-          job.stop = () => task.cancel();
-          await task.downloadAsync();
-          job.stop = undefined;
-          job.status("Verifying " + names[pack]);
-          if (temp.size !== size || (await native.digest(temp.uri)) !== hash)
-            throw Error();
-          job.check();
-          if (model(key).exists) model(key).delete();
-          temp.moveSync(model(key));
-        } finally {
-          if (temp.name === name + ".tmp" && temp.exists) temp.delete();
-        }
-      }
-  }
-  const packs: Pack[] = only ? [only] : ["voice", "sight", "chat"];
-  const download = (items: Pack[]) =>
+  const download = (pack: Pack) =>
     run(
-      (job) => fetchAll(items, job),
-      "Check your connection and storage. No memories were sent.",
+      (job) => fetchPack(pack, job),
+      "Check your connection and free space, then try again. None of your memories were sent.",
     ).finally(refresh);
+  const remove = (pack: Pack) =>
+    Alert.alert(
+      "Remove " + about[pack][0] + "?",
+      "Your memories, and what Firefly has already noticed, stay.",
+      [
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => {
+            if (locked) return Alert.alert("Firefly is still busy");
+            for (const k of groups[pack])
+              for (const f of [
+                model(k),
+                local(files[k][0] + ".tmp"),
+                local(files[k][0] + ".resume"),
+              ])
+                if (f.exists) f.delete();
+            refresh();
+          },
+        },
+        { text: "Keep it", style: "cancel" },
+      ],
+    );
   if (status)
     return (
-      <>
-        <Text accessibilityLiveRegion="polite" style={{ color: p.ink }}>
+      <Card>
+        <Awake />
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ color: p.ink, fontSize: 17 }}
+        >
           {status}
         </Text>
-        <Action p={p} label="Cancel" press={cancel} />
-      </>
+        <Copy style={{ fontSize: 14.5 }}>
+          Keep Storyview open. If you leave, it waits here and carries on when
+          you come back.
+        </Copy>
+        <Bubble kind="soft" label="Pause" press={cancel} />
+      </Card>
     );
+  const list: Pack[] = only
+    ? [only]
+    : [best, best === "full" ? "light" : "full", "ears"];
   return (
     <>
-      <Text style={{ color: p.soft, fontSize: 16, lineHeight: 24 }}>
-        Optional downloads from Hugging Face reveal your network address.
-        Processing stays here. Small models can make mistakes. Removing a model
-        keeps your saved words.
-      </Text>
-      {packs.map((pack) => (
-        <View key={pack}>
-          <Text style={{ color: p.ink, fontSize: 18 }}>{names[pack]}</Text>
-          {!ready(pack) && (
-            <Action
-              solid
-              label="Download"
-              p={p}
-              press={() => download([pack])}
-            />
-          )}
-          {groups[pack].some((k) => model(k).exists) && (
-            <Action
-              label={"Remove " + (ready(pack) ? "model" : "partial download")}
-              p={p}
-              press={() =>
-                Alert.alert("Remove " + names[pack] + "?", undefined, [
-                  { text: "Cancel" },
-                  {
-                    text: "Remove",
-                    style: "destructive",
-                    onPress: () => {
-                      if (locked)
-                        return Alert.alert("Finish the current task first.");
-                      for (const k of groups[pack])
-                        if (model(k).exists) model(k).delete();
-                      refresh();
-                    },
-                  },
-                ])
-              }
-            />
-          )}
-        </View>
-      ))}
+      <Copy>
+        Firefly is optional. It’s downloaded once from Hugging Face, which sees
+        your network address and nothing else. After that it works on this
+        phone, even offline. It can be wrong.
+      </Copy>
+      {list.map((pack) => {
+        const here = ready(pack);
+        const waiting = groups[pack].some(
+          (k) => local(files[k][0] + ".resume").exists,
+        );
+        return (
+          <Card key={pack}>
+            <Title size={22}>{about[pack][0]}</Title>
+            <Copy>{about[pack][1]}</Copy>
+            {pack === best && !here && (
+              <Copy style={{ color: p.ink }}>Suggested for this phone.</Copy>
+            )}
+            {pack === "full" && best !== "full" && !here && (
+              <Copy style={{ color: p.ink }}>
+                This phone may not have enough memory for it.
+              </Copy>
+            )}
+            <Row>
+              {here ? (
+                <Copy style={{ flex: 1 }}>
+                  {"Ready · " + spoken(size(pack))}
+                </Copy>
+              ) : (
+                <Bubble
+                  kind={pack === best || pack === "ears" ? "solid" : "soft"}
+                  label={
+                    (waiting ? "Carry on downloading · " : "Download · ") +
+                    spoken(size(pack))
+                  }
+                  press={() => void download(pack)}
+                />
+              )}
+              {(here || waiting) && (
+                <Bubble label="Remove" press={() => remove(pack)} />
+              )}
+            </Row>
+          </Card>
+        );
+      })}
       {!only && (
-        <>
-          <Action
-            p={p}
-            label="Install verified models from Files"
-            press={importFiles}
-          />
-          <Text style={{ color: p.soft }}>
-            Use the exact model versions listed in the project guide. Cloud
-            folders may download selected files.
-          </Text>
-        </>
-      )}
-      {!only && packs.some((p) => !ready(p)) && (
-        <Action
-          p={p}
-          label="Download all missing models"
-          press={() => download(packs)}
+        <Bubble
+          label="Add model files from this phone"
+          press={() => void importFiles()}
         />
       )}
     </>

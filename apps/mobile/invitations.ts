@@ -3,7 +3,14 @@ import * as Notifications from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { openDatabaseSync } from "expo-sqlite";
 import { initialize, type DB, type Place } from "./store";
-import { arrive, leave, noticed, watched } from "./visits";
+import {
+  arrive,
+  cooldown,
+  gentleHour,
+  leave,
+  noticed,
+  watched,
+} from "./visits";
 
 // Region events only, for places the person turned on. No route is kept,
 // nothing leaves the phone, and the lock screen never names the place.
@@ -126,4 +133,39 @@ export async function here(): Promise<[number, number] | null> {
     late,
   ]).finally(() => clearTimeout(timer));
   return found && [found.coords.latitude, found.coords.longitude];
+}
+
+// Firefly may write first, if asked to. One notice waits three days ahead and
+// moves on every time the app opens, so it only finds someone who has been
+// away. After one goes unanswered there is no other.
+const WONDER = "storyview-wonder";
+export async function mayReach() {
+  return (await Notifications.requestPermissionsAsync()).granted;
+}
+export async function reach(on: boolean) {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(WONDER).catch(
+      () => {},
+    );
+    if (!on || !(await Notifications.getPermissionsAsync()).granted) return;
+    await Notifications.setNotificationChannelAsync("wonder", {
+      name: "Firefly wonders",
+      importance: Notifications.AndroidImportance.LOW,
+      showBadge: false,
+    });
+    await Notifications.scheduleNotificationAsync({
+      identifier: WONDER,
+      content: {
+        title: "Firefly is wondering about something",
+        body: "A small question about something you kept. Whenever you feel like it.",
+        sound: false,
+        data: { wonder: true },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(gentleHour(Date.now() + cooldown)),
+        channelId: "wonder",
+      },
+    });
+  } catch {}
 }

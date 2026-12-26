@@ -1,179 +1,372 @@
-import { useReading } from "./useReading";
-import React, { useEffect, useState } from "react";
-import { AppState, Switch, Text, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Linking, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  Action,
   Alert,
+  Bubble,
+  Chip,
+  Copy,
   Drift,
+  Eyebrow,
   Field,
+  Round,
+  Row,
   Settle,
+  Title,
+  Way,
+  sheet,
+  toast,
   useLook,
-  type Palette,
 } from "./kit";
 import { Icon } from "./icons";
 import { Capture } from "./Capture";
-import { Models, model, ready, useJob } from "./LocalAI";
-import { transcribe } from "./understand";
-import { excerptsFor, reflectionSources, threadsFor } from "./context";
+import { Models, mindReady, ready, useJob, type Job } from "./LocalAI";
+import { deck } from "./deck";
+import { awake, settings as sampling } from "./mind";
+import { Page, useHere, useNav } from "./nav";
+import { readAll, transcribe } from "./understand";
+import { useReading } from "./useReading";
 import {
+  asks,
+  care,
+  character,
   conversation,
-  passages,
+  grounded,
+  inDanger,
+  introduction,
+  tender,
+  moods,
+  plainReply,
   preferredMood,
   saveMood,
-  moods,
-  groundedReply,
-  plainInvitation,
-  related,
+  type Exchange,
   type Subject,
-  type Turn,
 } from "./dialogue";
-import type { DB } from "./store";
+import * as know from "./knowledge";
+import * as store from "./store";
 
+type Line = {
+  user: string | null;
+  reply: string;
+  care?: boolean;
+  old?: boolean;
+};
+const today = () =>
+  new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 export function Firefly({
   subject,
-  master,
-  muted,
-  mute,
-  db,
-  p,
-  reply,
+  opener,
 }: {
   subject: Subject;
-  master: number;
-  muted: boolean;
-  mute: (muted: boolean) => void;
-  db: DB;
-  p: Palette;
-  reply: (mid: number, value: string) => void;
+  opener?: string;
 }) {
-  const { fonts } = useLook();
-  const speech = useReading(master, muted);
-  const silent = muted || master <= 0;
-  const [mid, select] = useState(
-    subject.kind === "memory" ? subject.memories[0] : 0,
-  );
-  const [linked, link] = useState(0);
-  const [mood, tone] = useState(() => preferredMood(db, subject));
-  const [allowed, set] = useState(new Set<string>());
-  const [focus, choose] = useState("");
-  const [draft, edit] = useState("");
-  const [lastWords, keepWords] = useState("");
-  const [turns, remember] = useState<Turn[]>([]);
-  const [details, expand] = useState(false);
-  const [recording, record] = useState(false);
-  const [, refresh] = useState(0);
+  const nav = useNav();
+  const { db } = nav;
+  const { active } = useHere();
+  const { p, fonts, settings } = useLook();
+  const edge = useSafeAreaInsets();
+  const key = know.subjectKey(db, subject);
+  const voice = useReading(settings.master, settings.muted);
   const { run, status, cancel } = useJob();
-  const target =
-    mid &&
-    db.getAllSync<{ title: string }>(
-      "SELECT title FROM memories WHERE id=?",
-      mid,
-    )[0];
-  const entries = mid ? passages(reflectionSources(db, mid, linked)) : [];
-  const threads = mid ? threadsFor(db, mid) : [];
-  const selected = allowed.size ? excerptsFor(entries, allowed, focus) : [];
-  const reset = () => {
-    speech.stop();
-    remember([]);
-    keepWords("");
-    set(new Set());
-    choose("");
-    link(0);
-    expand(false);
-    record(false);
-    if (subject.kind !== "memory") select(0);
-  };
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "background") {
-        reset();
-        edit("");
-      }
-    });
-    return () => sub.remove();
+  const [mood, tone] = useState(() => preferredMood(db, subject));
+  const [draft, edit] = useState("");
+  const [recording, record] = useState(false);
+  const [waiting, wait] = useState<string | null>(null);
+  const [partial, stream] = useState("");
+  const [, refresh] = useState(0);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const live = useRef(true);
+  const first = useMemo(() => {
+    const past = know.talks(db, key, 30);
+    const line = opener && past.at(-1)?.reply !== opener ? opener : null;
+    if (line) know.say(db, key, null, line, Date.now());
+    return { past, line };
   }, []);
-  function include(key: string, on: boolean, prefer = false) {
-    speech.stop();
-    const next = new Set(allowed);
-    if (on) next.add(key);
-    else next.delete(key);
-    if (next.size > 5) return Alert.alert("Choose up to five details.");
-    if (prefer) choose(key);
-    else if (!next.has(focus)) choose([...next][0] || "");
-    set(next);
-    remember([]);
-    keepWords("");
+  const [lines, setLines] = useState<Line[]>(() => [
+    ...first.past.map((t) => ({ user: t.user, reply: t.reply, old: true })),
+    ...(first.line ? [{ user: null, reply: first.line }] : []),
+  ]);
+  // What the open model has read so far. It only grows, which keeps it quick.
+  const session = useRef<{
+    system: string;
+    support: string;
+    used: Set<number>;
+    turns: Exchange[];
+  } | null>(null);
+  const said = useRef<Exchange[]>(
+    [
+      ...first.past.slice(-4),
+      ...(first.line ? [{ user: null, reply: first.line }] : []),
+    ].map((t) => ({ user: t.user, reply: t.reply, aside: "" })),
+  );
+  const mind = mindReady();
+  const known = know.open(db);
+  const scope = known
+    .filter((m) =>
+      subject.kind === "all"
+        ? true
+        : subject.kind === "board"
+          ? m.board === subject.id
+          : subject.memories.includes(m.id),
+    )
+    .map((m) => m.id);
+  const secret = subject.kind !== "all" && !scope.length;
+  const hidden =
+    secret &&
+    db.getAllSync(
+      subject.kind === "board"
+        ? "SELECT 1 FROM boards WHERE hidden=1 AND id=?"
+        : "SELECT 1 FROM boards b JOIN memories m ON m.board=b.id WHERE b.hidden=1 AND m.id IN (SELECT value FROM json_each(?))",
+      subject.kind === "board"
+        ? (subject.id ?? 0)
+        : JSON.stringify(subject.memories),
+    ).length > 0;
+  const target =
+    subject.kind === "memory"
+      ? known.find((m) => m.id === subject.id)
+      : undefined;
+
+  const end = (animated = true) =>
+    setTimeout(() => scroller.current?.scrollToEnd({ animated }), 60);
+  function begin(budget: number) {
+    const book = know.scrapbook(db, subject, "", budget);
+    session.current = {
+      system: character(subject, mood, book.text, today()),
+      support: book.text + " " + today(),
+      used: book.used,
+      turns: said.current.slice(-4),
+    };
+    return session.current;
   }
-  function ask(message: string, starter = false) {
-    if (!message.trim()) return;
-    speech.stop();
-    run(async (job) => {
-      job.status("Thinking here on your device…");
-      const messages = conversation(
-        subject,
-        mood,
-        entries,
-        allowed,
-        focus,
-        turns,
-        message.trim(),
-      );
-      const { initLlama } = require("llama.rn") as typeof import("llama.rn");
-      const ctx = await initLlama({
-        model: model("chat").uri,
-        n_ctx: 3072,
-        n_batch: 128,
-        n_threads: 2,
-        n_gpu_layers: 0,
-        use_mlock: false,
-      });
-      try {
-        job.check();
-        job.stop = () => void ctx.stopCompletion().catch(() => {});
-        const result = await ctx.completion({
-          messages,
-          n_predict: 96,
-          temperature: 0.45,
-          stop: ["<|im_end|>", "<|im_start|>"],
-        });
-        job.check();
-        // If the reply can't be traced to their words, hand those words back.
-        const answer =
-          groundedReply(result.text, subject, selected, turns, message) ??
-          plainInvitation(subject, selected);
-        if (!starter) keepWords(message.trim());
-        remember([...turns, { user: message.trim(), reply: answer, starter }]);
-        edit("");
-        expand(false);
-      } finally {
-        job.stop = undefined;
-        await ctx.release();
+  async function answer(message: string, job: Job) {
+    return awake(job, false, async (ctx) => {
+      job.status("Thinking…");
+      let now =
+        session.current && session.current.turns.length < 10
+          ? session.current
+          : begin(mind === "full" ? 4200 : 3000);
+      const aside = () =>
+        know.reminded(db, key, message, now.used, Date.now(), 900);
+      let extra = aside();
+      let prompt = conversation(now.system, now.turns, message, extra);
+      // Some scripts take far more room. Read less rather than fail.
+      for (const budget of [2200, 1000]) {
+        if ((await ctx.tokenize(prompt)).tokens.length < 3800) break;
+        now = begin(budget);
+        now.turns = now.turns.slice(-2);
+        extra = "";
+        prompt = conversation(now.system, now.turns, message, extra);
       }
-    }, "Try fewer details or a shorter message. Your words are still here.");
+      job.check();
+      const support = [
+        now.support,
+        ...now.turns.flatMap((t) => [t.user || "", t.aside]),
+        extra,
+        message,
+      ].join(" ");
+      const asked = asks(said.current.at(-1)?.reply);
+      let raw = "";
+      const result = await ctx.completion({ ...sampling, prompt }, (t) => {
+        raw += t.token;
+        // Only whole sentences that pass the check are ever shown.
+        const done = Math.max(
+          ...[".", "!", "?", "।", "。", "？"].map((c) => raw.lastIndexOf(c)),
+        );
+        if (done > 0 && live.current)
+          stream(
+            grounded(raw.slice(0, done + 1), support, asked, message).text,
+          );
+      });
+      job.check();
+      const checked = grounded(result.text || raw, support, asked, message);
+      const own = db.getAllSync<{ body: string }>(
+        `SELECT coalesce(body,caption) body FROM parts WHERE memory IN (${scope.slice(0, 40).map(Number).join(",") || 0}) AND kind IN ('note','letter','photo','video') AND coalesce(body,caption) IS NOT NULL ORDER BY id DESC LIMIT 1`,
+      )[0]?.body;
+      const plain = plainReply(message, own ?? null, subject.name);
+      const reply =
+        checked.text ||
+        (said.current.at(-1)?.reply === plain
+          ? "I’m here, and I’m listening."
+          : plain);
+      const turn: Exchange = {
+        user: message,
+        aside: extra,
+        reply:
+          checked.whole && checked.text ? (result.text || raw).trim() : reply,
+      };
+      now.turns = [...now.turns, turn];
+      said.current = [...said.current, turn];
+      return reply;
+    });
   }
-  const btn = (label: string, press: () => void, solid = false) => (
-    <Action label={label} p={p} press={press} solid={solid} />
-  );
-  const note = (s: string) => (
-    <Text style={{ fontSize: 16, color: p.soft, lineHeight: 24 }}>{s}</Text>
-  );
-  const input = (
-    <Field
-      label="Your message"
-      value={draft}
-      multiline
-      maxLength={360}
-      onChangeText={edit}
-      placeholder={"Write to " + subject.name + "…"}
-      style={{ minHeight: 92 }}
-    />
-  );
+  // Who Firefly is, and the first answer to something painful, are in words
+  // written by people. They stay part of the conversation.
+  function byHand(message: string) {
+    const reply =
+      introduction(message) ??
+      tender(
+        message,
+        said.current.map((t) => t.reply),
+        mind === "full",
+      );
+    if (!reply) return null;
+    const turn: Exchange = { user: message, aside: "", reply };
+    if (session.current)
+      session.current.turns = [...session.current.turns, turn];
+    said.current = [...said.current, turn];
+    return reply;
+  }
+  function talk(message: string | null) {
+    const text = message?.trim() || null;
+    if (message !== null && !text) return;
+    voice.stop();
+    if (text && inDanger(text)) {
+      // Answered by people's words, and never kept or brought up again.
+      setLines((l) => [...l, { user: text, reply: care, care: true }]);
+      edit("");
+      return end();
+    }
+    wait(text);
+    stream("");
+    end();
+    void run(async (job) => {
+      const fresh = know.unread(db, scope).length;
+      if (fresh) {
+        // Look at what this conversation is about before saying anything.
+        if (await readAll(db, job, scope, text ? 2 : 6)) session.current = null;
+      }
+      // Its first words come straight from what was kept, never made up.
+      const reply = text
+        ? (byHand(text) ?? (await answer(text, job)))
+        : know.opening(db, subject, Date.now());
+      if (!text)
+        said.current = [...said.current, { user: null, aside: "", reply }];
+      know.say(db, key, text, reply, Date.now());
+      if (!live.current) return;
+      setLines((l) => [...l, { user: text, reply }]);
+      if (text) edit("");
+    }, "Your words are still here. Try again, or close other apps to free some memory.").finally(
+      () => {
+        if (!live.current) return;
+        wait(null);
+        stream("");
+        end();
+      },
+    );
+  }
+  useEffect(() => {
+    live.current = true;
+    end(false);
+    const last = first.past.at(-1);
+    // Firefly speaks first, unless you were talking only a little while ago.
+    if (
+      mind &&
+      !secret &&
+      !first.line &&
+      (!last || Date.now() - last.made > 6 * 3600000)
+    ) {
+      const id = setTimeout(() => talk(null), 450);
+      return () => {
+        clearTimeout(id);
+        live.current = false;
+      };
+    }
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!active) {
+      voice.stop();
+      cancel();
+    }
+  }, [active]);
+
+  const options = () =>
+    sheet.open(() => (
+      <View style={{ gap: 14 }}>
+        <Title size={26}>Talking with Firefly</Title>
+        <Eyebrow>Its manner</Eyebrow>
+        <Row>
+          {moods.map((m) => (
+            <Chip
+              key={m}
+              label={m}
+              on={m === mood}
+              press={() => {
+                sheet.close();
+                tone(m);
+                session.current = null;
+                nav.save(() => saveMood(db, subject, m));
+              }}
+            />
+          ))}
+        </Row>
+        <View>
+          <Way
+            icon="spark"
+            label="What Firefly knows here"
+            detail="Exactly what it reads before it answers"
+            press={() =>
+              sheet.open(() => (
+                <View style={{ gap: 14 }}>
+                  <Title size={26}>What Firefly knows here</Title>
+                  <Copy>
+                    This stays on your phone. If something it saw is wrong, open
+                    that photo or recording’s details and correct it.
+                  </Copy>
+                  <Text
+                    selectable
+                    style={{ color: p.ink, fontSize: 15.5, lineHeight: 24 }}
+                  >
+                    {know.scrapbook(db, subject, "", 4200).text}
+                  </Text>
+                </View>
+              ))
+            }
+          />
+          <Way
+            icon="trash"
+            danger
+            end={null}
+            label="Forget this conversation"
+            press={() =>
+              Alert.alert(
+                "Forget this conversation?",
+                "Firefly won’t remember any of it. Your memories stay.",
+                [
+                  {
+                    text: "Forget it",
+                    style: "destructive",
+                    onPress: () => {
+                      cancel();
+                      if (!nav.save(() => know.forget(db, key))) return;
+                      session.current = null;
+                      said.current = [];
+                      setLines([]);
+                      toast("Forgotten");
+                    },
+                  },
+                  { text: "Keep it", style: "cancel" },
+                ],
+              )
+            }
+          />
+        </View>
+      </View>
+    ));
   if (recording)
     return (
-      <>
-        {note(
-          "Speak for up to two minutes. Review the transcript before sending. This recording is temporary.",
-        )}
+      <Page title="Say it as it comes" eyebrow={"For Firefly"}>
+        <Copy>
+          Speak for as long as you like. You can change the words before
+          sending. The recording isn’t kept.
+        </Copy>
         <Capture
           voice
           dictation
@@ -182,260 +375,217 @@ export function Firefly({
             await run(async (job) => {
               const words = await transcribe(media.source, job);
               job.check();
-              const next = [draft, words].filter(Boolean).join(" ");
-              if (next.length > 360)
-                return Alert.alert(
-                  "Try a shorter message",
-                  "There is room for 360 characters.",
-                );
-              edit(next);
+              edit([draft, words].filter(Boolean).join(" ").slice(0, 1000));
               ok = true;
               record(false);
-            }, "Try again with clear speech or type your message.");
+            }, "No clear words came through. Try again somewhere quieter, or type instead.");
             return ok;
           }}
         />
-        {btn("Cancel voice message", () => {
-          cancel();
-          record(false);
-        })}
-      </>
+        {!!status && <Copy>{status}</Copy>}
+        <Bubble
+          label="Type instead"
+          press={() => {
+            cancel();
+            record(false);
+          }}
+        />
+      </Page>
     );
-  if (status)
-    return (
-      <>
-        <View style={{ alignItems: "center", paddingVertical: 40 }}>
-          <Drift distance={9}>
-            <Icon name="spark" size={54} color={p.glow} />
-          </Drift>
+  const spoken = (text: string, i: number, caring?: boolean) => (
+    <Settle style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ marginTop: 5 }}>
+          <Icon name="spark" size={22} color={p.glow} />
         </View>
-        {note(status)}
-        {btn("Cancel", cancel)}
-      </>
-    );
-  return (
-    <>
-      {note(
-        "An imagined " +
-          subject.kind +
-          " voice · AI can be wrong. Only the name, selected details and your recent exchange are used here. This device remembers the tone. Leaving clears the conversation.",
-      )}
-      {!ready("chat") ? (
-        <>
-          <Models only="chat" p={p} changed={() => refresh((n) => n + 1)} />
-          {input}
-        </>
+        <Text
+          selectable
+          accessibilityLabel={"Firefly: " + text}
+          style={{
+            flex: 1,
+            color: p.ink,
+            fontSize: 20,
+            lineHeight: 30,
+            fontFamily: fonts ? "Italic" : undefined,
+          }}
+        >
+          {text}
+        </Text>
+      </View>
+      {caring ? (
+        <Bubble
+          kind="solid"
+          label="Find someone to talk to"
+          hint="Opens findahelpline.com in your browser"
+          press={() =>
+            void Linking.openURL("https://findahelpline.com").catch(() => {})
+          }
+        />
       ) : (
-        <>
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              justifyContent: "space-between",
+        i >= 0 &&
+        !settings.muted && (
+          <Bubble
+            label={voice.active === i ? "Stop" : "Listen"}
+            icon={voice.active === i ? "pause" : "play"}
+            inner={{ alignSelf: "flex-start", marginLeft: 22 }}
+            press={() => {
+              deck.pause();
+              void voice.read(i, text, subject.kind, mood);
             }}
-          >
-            {moods.map((m) => (
-              <View key={m}>
-                {btn(
-                  m,
-                  () => {
-                    speech.stop();
-                    tone(m);
-                    try {
-                      saveMood(db, subject, m);
-                    } catch {
-                      Alert.alert("Tone changed only for this visit.");
-                    }
-                  },
-                  mood === m,
+          />
+        )
+      )}
+    </Settle>
+  );
+  const mine = (text: string) => (
+    <View
+      style={{
+        alignSelf: "flex-end",
+        maxWidth: "86%",
+        backgroundColor: p.wash,
+        borderRadius: 24,
+        borderBottomRightRadius: 8,
+        paddingHorizontal: 18,
+        paddingVertical: 12,
+      }}
+    >
+      <Text
+        selectable
+        accessibilityLabel={"You: " + text}
+        style={{ color: p.ink, fontSize: 17, lineHeight: 25 }}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+  const busy = !!status;
+  const last = [...lines].reverse().find((l) => l.user && !l.care)?.user;
+  return (
+    <Page scroll={false} menu={options}>
+      <ScrollView
+        ref={scroller}
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => busy && end()}
+        contentContainerStyle={{
+          padding: 22,
+          paddingTop: 4,
+          gap: 20,
+          paddingBottom: 26,
+          width: "100%",
+          maxWidth: 640,
+          alignSelf: "center",
+        }}
+      >
+        <View style={{ gap: 4 }}>
+          <Title>{subject.kind === "all" ? "Firefly" : subject.name}</Title>
+          <Copy style={{ fontSize: 14.5 }}>
+            Firefly is an AI on this phone. It knows what you’ve kept here and
+            what you tell it. It can be wrong.
+          </Copy>
+        </View>
+        {secret ? (
+          <Copy>
+            {hidden
+              ? "This board is private from Firefly. You can change that in the board’s options."
+              : "There’s nothing here yet for Firefly to know."}
+          </Copy>
+        ) : (
+          <>
+            {lines.map((l, i) => (
+              <View key={i} style={{ gap: 18 }}>
+                {l.user && mine(l.user)}
+                {spoken(l.reply, i, l.care)}
+                {l.old && !lines[i + 1]?.old && lines.length > i + 1 && (
+                  <Copy center style={{ fontSize: 13.5 }}>
+                    Today
+                  </Copy>
                 )}
               </View>
             ))}
-          </View>
-          {selected.length > 0 &&
-            selected.map((s) => (
-              <View key={s.key}>
-                {note(
-                  (s.key === focus ? "✦ Focus · " : "Also included · ") +
-                    s.label +
-                    "\n" +
-                    s.text.slice(0, 160),
-                )}
-              </View>
-            ))}
-          {btn(
-            details
-              ? "Close details"
-              : "Choose details · " + allowed.size + " of 5",
-            () => {
-              speech.stop();
-              expand(!details);
-            },
-          )}
-          {details && (
-            <>
-              {note(
-                "Changing sources clears the conversation. Select a line to focus on it. Up to 160 characters per detail.",
-              )}
-              {subject.kind !== "memory" &&
-                related(db, subject).map((m) => (
-                  <View key={m.id}>
-                    {btn(
-                      (m.id === mid ? "✦ " : "") +
-                        m.boardName +
-                        " · " +
-                        m.title,
-                      () => {
-                        select(m.id);
-                        link(0);
-                        set(new Set());
-                        choose("");
-                        remember([]);
-                        keepWords("");
-                      },
-                    )}
-                  </View>
-                ))}
-              {threads.map((t) => (
-                <View key={t.id}>
-                  {btn(
-                    (linked === t.id ? "Hide · " : "Show thread · ") + t.title,
-                    () => {
-                      link(linked === t.id ? 0 : t.id);
-                      const keep = new Set(
-                        [...allowed].filter((k) => !k.startsWith("linked-")),
-                      );
-                      set(keep);
-                      if (!keep.has(focus)) choose([...keep][0] || "");
-                      remember([]);
-                      keepWords("");
-                    },
-                  )}
-                </View>
-              ))}
-              {entries.map((e) => (
-                <View
-                  key={e.key}
-                  style={{ flexDirection: "row", alignItems: "center" }}
-                >
-                  <View style={{ flex: 1 }}>
-                    {btn(
-                      (focus === e.key ? "✦ " : "") +
-                        e.label +
-                        " · " +
-                        e.text.slice(0, 160),
-                      () => include(e.key, true, true),
-                    )}
-                  </View>
-                  <Switch
-                    accessibilityLabel={"Include " + e.label + " " + e.key}
-                    value={allowed.has(e.key)}
-                    onValueChange={(on) => include(e.key, on)}
-                  />
-                </View>
-              ))}
-            </>
-          )}
-          {turns.length > 0 && (
-            <>
-              {note(
-                "Listen with your device’s offline speech service. It receives the chosen reply only when you tap Listen.",
-              )}
-              {btn(silent ? "Turn sound on" : "Mute all", () => {
-                speech.stop();
-                mute(!silent);
-              })}
-              {!!speech.notice && note(speech.notice)}
-            </>
-          )}
-          {turns.map((t, i) => (
-            <View key={i} style={{ gap: 9, paddingVertical: 10 }}>
-              {t.starter ? (
-                note("A question for you")
+            {busy && waiting && mine(waiting)}
+            {busy &&
+              (partial ? (
+                spoken(partial, -1)
               ) : (
                 <View
-                  style={{
-                    alignSelf: "flex-end",
-                    maxWidth: "86%",
-                    backgroundColor: p.wash,
-                    borderRadius: 24,
-                    borderBottomRightRadius: 8,
-                    paddingHorizontal: 18,
-                    paddingVertical: 12,
-                  }}
-                >
-                  <Text
-                    accessibilityLabel={"You: " + t.user}
-                    style={{ color: p.ink, fontSize: 17, lineHeight: 25 }}
-                  >
-                    {t.user}
-                  </Text>
-                </View>
-              )}
-              <Settle
-                style={{
-                  backgroundColor: p.card,
-                  borderColor: p.line,
-                  borderWidth: 1,
-                  borderRadius: 26,
-                  borderTopLeftRadius: 8,
-                  padding: 20,
-                }}
-              >
-                <Text style={{ color: p.soft, fontSize: 14 }}>
-                  {subject.name + ", imagined"}
-                </Text>
-                <Text
-                  selectable
                   accessibilityLiveRegion="polite"
                   style={{
-                    color: p.ink,
-                    fontSize: 21,
-                    lineHeight: 31,
-                    fontFamily: fonts ? "Italic" : undefined,
+                    flexDirection: "row",
+                    gap: 12,
+                    alignItems: "center",
                   }}
                 >
-                  {t.reply}
-                </Text>
-              </Settle>
-              {!silent &&
-                btn(
-                  speech.active === i
-                    ? "Stop reading"
-                    : "Listen to reply " + (i + 1),
-                  () => void speech.read(i, t.reply, subject.kind, mood),
-                )}
-            </View>
-          ))}
-          {input}
-          {draft.trim()
-            ? btn("Send on this device", () => ask(draft), true)
-            : btn(
-                "Ask about this moment",
-                () =>
-                  ask(
-                    "Ask me one gentle question about a detail I shared.",
-                    true,
-                  ),
-                true,
-              )}
-          {ready("voice")
-            ? btn("Record a message", () => {
-                speech.stop();
-                record(true);
-              })
-            : note("For voice messages, download Voice in On-device AI.")}
-          {btn("Clear access & conversation", () => {
-            reset();
-            edit("");
-          })}
-        </>
-      )}
-      {!!mid &&
-        !!(draft.trim() || lastWords) &&
-        btn("Keep my words in " + (target && target.title), () =>
-          reply(mid, draft.trim() || lastWords),
+                  <Drift distance={4}>
+                    <Icon name="spark" size={26} color={p.glow} />
+                  </Drift>
+                  <Copy>{status}</Copy>
+                </View>
+              ))}
+            {!!voice.notice && <Copy>{voice.notice}</Copy>}
+            {!mind && <Models changed={() => refresh((n) => n + 1)} />}
+            {!busy && target && last && (
+              <Bubble
+                label={"Keep my words in " + target.title}
+                icon="quill"
+                press={() => {
+                  if (!nav.save(() => store.write(db, target.id, last))) return;
+                  toast("Your words are kept in " + target.title);
+                }}
+              />
+            )}
+          </>
         )}
-    </>
+      </ScrollView>
+      {!!mind && !secret && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-end",
+            gap: 8,
+            paddingHorizontal: 14,
+            paddingTop: 8,
+            paddingBottom: Math.max(edge.bottom, 10) + 6,
+            width: "100%",
+            maxWidth: 640,
+            alignSelf: "center",
+          }}
+        >
+          <Field
+            label="Tell Firefly"
+            placeholder="Tell Firefly…"
+            value={draft}
+            onChangeText={edit}
+            multiline
+            maxLength={1000}
+            style={{ flex: 1, maxHeight: 150 }}
+          />
+          {busy ? (
+            <Round label="Stop" icon="close" press={cancel} />
+          ) : draft.trim() ? (
+            <Round label="Send" icon="up" solid press={() => talk(draft)} />
+          ) : (
+            <Round
+              label="Speak instead"
+              icon="mic"
+              press={() => {
+                if (!ready("ears"))
+                  return sheet.open(() => (
+                    <View style={{ gap: 14 }}>
+                      <Models
+                        only="ears"
+                        changed={() => refresh((n) => n + 1)}
+                      />
+                    </View>
+                  ));
+                voice.stop();
+                deck.pause();
+                record(true);
+              }}
+            />
+          )}
+        </View>
+      )}
+    </Page>
   );
 }

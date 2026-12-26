@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Bubble, Card, Copy, Empty, Round, Row, Title, Way } from "../kit";
-import { recordShelf, playerFor } from "../context";
+import { recordShelf } from "../context";
+import { listen } from "./sound";
 import { Record } from "../Materials";
 import { Page, useNav } from "../nav";
 
@@ -22,30 +23,24 @@ export function Songs() {
       {shelf.slice(0, shown).map((group) => {
         const song = group[0];
         return (
-          <Card
-            key={
-              (song.url || "file") +
-              song.part +
-              "-" +
-              song.memory +
-              "-" +
-              song.board
-            }
-          >
+          <Card key={song.key}>
             <Row style={{ gap: 16, flexWrap: "nowrap" }}>
               <Record size={64} />
-              <Title size={22} style={{ flex: 1 }}>
-                {song.title}
-              </Title>
+              <View style={{ flex: 1 }}>
+                <Title size={22}>{song.title}</Title>
+                {!!song.artist && <Copy lines={1}>{song.artist}</Copy>}
+              </View>
               <Round
                 label={"Listen to " + song.title}
                 icon="play"
                 fill
                 solid
                 press={() =>
-                  song.url
-                    ? nav.go("online", { title: song.title, url: song.url })
-                    : nav.go("media", { memory: song.memory, part: song.part })
+                  listen(
+                    nav,
+                    shelf.map((g) => g[0]),
+                    song.key,
+                  )
                 }
               />
             </Row>
@@ -66,16 +61,14 @@ export function Songs() {
               ))}
               <Way
                 icon="spark"
-                label="Talk to this song"
-                detail="An imagined voice, on this phone only"
+                label="Talk about this song"
+                detail="With Firefly, on this phone"
                 press={() =>
                   nav.go("firefly", {
                     subject: {
                       kind: "song",
                       name: song.title,
-                      identity: song.url
-                        ? playerFor(song.url)?.src || song.url
-                        : "file-" + song.part,
+                      identity: song.key,
                       memories: group.flatMap((x) =>
                         x.memory
                           ? [x.memory]
@@ -103,7 +96,8 @@ export function Songs() {
       )}
       {shelf.length > 0 && (
         <Copy style={{ fontSize: 14 }}>
-          Online songs open only when you ask.
+          Songs from this phone keep playing while you wander. Online songs open
+          only when you ask.
         </Copy>
       )}
     </Page>
