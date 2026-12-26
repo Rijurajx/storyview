@@ -115,3 +115,7 @@ This replaces "never passed to Firefly" for feelings and "external playback is o
 - **Now playing.** The photo the song belongs to, taped, with the record turning behind it. The record rests with Still scene. The small bar sits above the tabs with pause and close.
 - **Leaving the phone.** Before an online song plays, the page says which service will learn what.
 - Titles use a line height of 1.34 so descenders are not clipped.
+
+### One picture, three lights · 27 December 2026
+
+Supersedes the timing and the closing river in "Website, rebuilt". The first and closing scenes each use a single picture lit as day, dusk and night, so nothing moves when the light changes. The change takes 3.4 s and slows in the middle, so dusk is seen both ways. Dusk is a passage, not a third setting. Sky, pictures, water light, stars and moon all read one clock, --night. The closing scene is the empty bench with the letter from the 2026 picture. On wide screens its words stand on the left, clear of the tree. Light and ripples stay on the water.

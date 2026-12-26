@@ -125,3 +125,7 @@ Not tested: listening by ear, on speakers or headphones. Safari, Firefox, real p
 
 **Not tested**
 A real phone (speed, heat, memory pressure), the Google Photos app itself, Spotify playback, a delivered notice, the in-app model download and resume, upgrading a real v5 library on a device (covered in Node), audible quality, TalkBack, and any native iOS run.
+
+## River scenes · 27 December 2026 · Claude
+
+Chrome on a Mac, production build. `npm run check` clean, `npm test` 35/35, `npm run browser` passed. At 1440 × 900 both scenes changed in both directions at about 60 frames a second, worst frame 17 ms, with about 1.4 s near dusk. Checked by eye at 1440 and 390 px: [dusk](evidence/web-dusk.jpg), [closing day](evidence/web-closing-day.jpg), [closing dusk](evidence/web-closing-dusk.jpg), [closing night](evidence/web-closing-night.jpg). Fixed on the way: light on the water was drawn too high, most visibly on phones. Not tested: Safari, Firefox and a real phone.

@@ -85,3 +85,5 @@ D39 · Words in songs need two agreeing passes. Whisper invented lyrics over ins
 D40 · Supersedes foreground-only audio. Song files play in the background with lock-screen controls. Online songs use only the official embedded players and stop with the page, as those services require.
 
 D41 · Android gallery apps are opened directly instead of through the photo picker's legacy mode, which showed the same system picker.
+
+D42 · Day and night were two generated pictures whose horizon, bridge and boat did not match. scripts/light.py now relights one picture instead: it divides out the original light and applies a new sky, water, lamps and moonlight. The alignment is exact, no new artwork is generated, and it can be repeated. The mobile app still uses its earlier pair.

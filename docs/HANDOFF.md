@@ -74,3 +74,7 @@ Supersedes schema v5, archive format 2, the Qwen2.5 and SmolVLM models and "conv
 4. Spotify links, headphones, a phone call during a song.
 5. CocoaPods and a native iOS run.
 6. Read the reply check with speakers of other languages.
+
+### River scenes · 27 December 2026 · Claude
+
+The website's first and closing scenes now use one picture each in three lights. See D42, scripts/light.py and Scene.tsx. The mobile app's day and night pair could be replaced the same way.

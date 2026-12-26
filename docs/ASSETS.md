@@ -51,3 +51,7 @@ Replaces both model entries above. Never bundled, downloaded on request, pinned 
 | ggml-small-q5_1.bin | ggerganov/whisper.cpp @ 5359861c | 190085487 | ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb |
 
 Confirm each repository's licence and notices before release. Test speech, tones and tags were generated locally and are not in the repo. The YouTube screenshot shows Big Buck Bunny (Blender Foundation, CC BY 3.0) under an invented title. The scenes in the other screenshots are the project's own river artwork.
+
+### River scenes, relit · 27 December 2026 · Claude
+
+In apps/web/public/river, dusk.jpg and night.jpg (about 80 and 62 KB) are made from day.jpg. bench-day.jpg, bench-dusk.jpg and bench-night.jpg (about 365, 292 and 201 KB) are made from 2026.jpg. Source: scripts/light.py. The bridge lamps in the bench scene are drawn by the script. The rights notes of the two source pictures apply. This web night.jpg replaces the earlier one. The copy in apps/mobile is unchanged.

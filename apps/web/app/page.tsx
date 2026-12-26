@@ -170,7 +170,7 @@ export default function River() {
         </div>
       </header>
       <section id="story">
-        <Scene dark={dark} still={prefs.still} note={note}>
+        <Scene place="river" dark={dark} still={prefs.still} note={note}>
           <div className="opening">
             <h1>
               What if the places you loved could <em>remember you</em> too?
@@ -210,7 +210,7 @@ export default function River() {
       <Phone tap={note} />
       <Postcard touch={touch} />
       <section id="get-app">
-        <Scene dark={dark} still={prefs.still} note={note}>
+        <Scene place="bench" dark={dark} still={prefs.still} note={note}>
           <div className="opening">
             <h2>
               Where would you go if you could <em>visit a memory?</em>
