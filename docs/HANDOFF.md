@@ -35,3 +35,24 @@ Supersedes the text-only playback limitation above. Added reading.ts, useReading
 ### Source snapshot · 26 December 2026
 
 The public repository starts with the mobile app, website, vault prototype, tests, original project references, synthetic QA evidence and documentation. Development APK is a separate artifact. See README for installation and SHA-256. Use git log for the current revision. Check the Android and iOS gaps in QA.md before changing task status. Preserve apps/mobile/modules/keepsake during prebuild. The current APK uses a debug certificate. Keep signing keys and user archives outside source control.
+
+### Android installation follow-up · 26 December 2026
+
+The original download matched its published hash. A second development artifact in the workspace downloads folder uses compressed native libraries and the same package, version and signer. See QA.md for the build flag and test. If a local install fails, capture the phone model, Android version and Package Installer message. No source code changes were required.
+
+## Current handoff · 26 December 2026 · Claude
+
+Supersedes the App.tsx, Places, SQLite v4 and "site voice demo open" statements above. Branch main, base aeefd98, all changes uncommitted. The earlier uncommitted notes about the compressed APK were preserved.
+
+**Changed.** apps/mobile is reorganised: App.tsx (shell), route.ts, nav.tsx, kit.tsx, icons.tsx, screens/, visits.ts, invitations.ts, concepts.ts, withClearBars.js, assets/brand. store.ts is schema v5, archive.ts is format 2. Details.tsx moved to screens and Places.tsx was replaced there. The website gained Voices.tsx, and Letter and Get app are now chapters 3 and 4 in the CSS. tests/route.test.mjs and tests/scrapbook.test.mjs are new, and tests/browser.mjs runs its widths together. Rationale is in D21–D30.
+
+**Results and gaps.** See the matching section in QA.md. The local APK is debug-signed and unpublished. The README hashes still describe the earlier download, which lacks all of this.
+
+**Next, in order.**
+1. Install over an existing v4 library on a real phone. Check migration, haptics, sound and smoothness.
+2. Field-test one place: arrive, stay over ten minutes, leave, expect one notification between 09:00 and 21:00. Also deny each permission once.
+3. TalkBack on the table and sheets, then VoiceOver.
+4. Install CocoaPods and run iOS natively, including the background location mode and privacy text.
+5. Run Firefly with its model in several languages against the new reply check.
+
+Store release would need Google's background location declaration.

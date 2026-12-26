@@ -1,9 +1,9 @@
 import { getDocumentAsync } from "expo-document-picker";
 import React, { useEffect, useState, useRef } from "react";
-import { Alert, AppState, Text, View } from "react-native";
+import { AppState, Text, View } from "react-native";
 import { requireNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
-import { Action, type Palette } from "./Details";
+import { Action, Alert, type Palette } from "./kit";
 export const native = requireNativeModule<{
   speak: (
     text: string,

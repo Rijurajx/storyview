@@ -70,3 +70,7 @@ A memory brings together photos, videos, timestamps, place, songs, voice, letter
 
 ## Local understanding and dialogue · 26 December 2026
 Offer optional on-device review of photos, video and voice recordings. A person can address a memory, a place or a song, type or speak, choose its tone, and have a continuing exchange while it is open. Make the creative voice explicit. Avoid impersonation, invented biographical facts and emotional dependency. Let people check and correct generated material before saving it. An attachment alone never grants AI access.
+
+## Navigation and scrapbook revision · 26 December 2026
+
+The user asked for free board arrangement, seasons and feelings, year comparisons, visit prompts and the website's Voices chapter, then for the whole app flow to be rethought so nobody gets lost. The app must stay soothing, feel bubbly under the finger, and offer clear options, paging and reach. It gets its own icon, splash and page transitions. Boards and memories can be renamed and deleted with Undo. Unfinished words and interrupted recordings survive. A missing file no longer stops a backup. The check for invented details covers ten languages. Background location is allowed only for a place the person turns on, after an explanation. See docs/DESIGN.md and D21–D30.

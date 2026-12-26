@@ -9,6 +9,7 @@ import {
 } from "../../../packages/tokens";
 import { sample } from "../../../packages/demo";
 import Postcard from "./Postcard";
+import Voices from "./Voices";
 function Wave() {
   return (
     <svg
@@ -28,7 +29,7 @@ function Wave() {
     </svg>
   );
 }
-const chapters = ["Story", "Boards", "Letter", "Get app"];
+const chapters = ["Story", "Boards", "Voices", "Letter", "Get app"];
 const key = "storyview.light-and-sound";
 export default function River() {
   const [prefs, set] = useState(defaults);
@@ -297,6 +298,15 @@ export default function River() {
         ) : page === 2 ? (
           <>
             <h1>
+              If it could
+              <br />
+              <em>answer you</em>
+            </h1>
+            <p>A place, a song or a memory can ask you to stay a little.</p>
+          </>
+        ) : page === 3 ? (
+          <>
+            <h1>
               A letter to
               <br />
               <em>somewhere</em>
@@ -439,6 +449,8 @@ export default function River() {
           </button>
         </div>
       ) : page === 2 ? (
+        <Voices prefs={prefs} hush={stop} />
+      ) : page === 3 ? (
         <Postcard />
       ) : (
         <a className="last" aria-label="Return to the story" href="#story">

@@ -16,11 +16,55 @@
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.ACCESS_BACKGROUND_LOCATION"
-      ]
+        "com.google.android.c2dm.permission.RECEIVE",
+        "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+        "com.sec.android.provider.badge.permission.READ",
+        "com.sec.android.provider.badge.permission.WRITE",
+        "com.htc.launcher.permission.READ_SETTINGS",
+        "com.htc.launcher.permission.UPDATE_SHORTCUT",
+        "com.sonyericsson.home.permission.BROADCAST_BADGE",
+        "com.sonymobile.home.permission.PROVIDER_INSERT_BADGE",
+        "com.anddoes.launcher.permission.UPDATE_COUNT",
+        "com.majeur.launcher.permission.UPDATE_BADGE",
+        "com.huawei.android.launcher.permission.CHANGE_BADGE",
+        "com.huawei.android.launcher.permission.READ_SETTINGS",
+        "com.huawei.android.launcher.permission.WRITE_SETTINGS",
+        "android.permission.READ_APP_BADGE",
+        "com.oppo.launcher.permission.READ_SETTINGS",
+        "com.oppo.launcher.permission.WRITE_SETTINGS",
+        "me.everything.badger.permission.BADGE_COUNT_READ",
+        "me.everything.badger.permission.BADGE_COUNT_WRITE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/front.png",
+        "backgroundImage": "./assets/brand/back.png",
+        "monochromeImage": "./assets/brand/mono.png",
+        "backgroundColor": "#17474A"
+      }
     },
     "plugins": [
       "./withPrivateFiles",
+      "./withClearBars",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash.png",
+          "imageWidth": 288,
+          "backgroundColor": "#FAF4E9",
+          "dark": {
+            "image": "./assets/brand/splash-dark.png",
+            "backgroundColor": "#0B1B1C"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/notice.png",
+          "color": "#17474A",
+          "enableRemoteNotifications": false
+        }
+      ],
       "expo-sqlite",
       [
         "expo-image-picker",
@@ -57,10 +101,12 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": false,
-          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": "If you turn on invitations for a place, Storyview notices when you leave it and offers a quiet moment to remember. Your route is never recorded.",
+          "locationAlwaysPermission": "If you turn on invitations for a place, Storyview notices when you leave it and offers a quiet moment to remember. Your route is never recorded.",
           "locationWhenInUsePermission": "Add a position to this memory only when you choose Use my location.",
-          "isAndroidBackgroundLocationEnabled": false
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       [
@@ -78,6 +124,7 @@
           "enableOpenCLAndHexagon": false
         }
       ]
-    ]
+    ],
+    "icon": "./assets/brand/icon.png"
   }
 }

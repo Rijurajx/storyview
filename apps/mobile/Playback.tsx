@@ -1,14 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Alert, AppState, Linking, Text, View } from "react-native";
+import { AppState, Linking, Text, View } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { WebView } from "react-native-webview";
-import { Action, type Palette } from "./Details";
+import { Action, Alert, type Palette } from "./kit";
 import { Record } from "./Materials";
 import { playerFor } from "./context";
 import type { Part } from "./store";
 import { photo } from "./library";
-type Props = { part: Part; p: Palette; volume: number; unmute: () => void };
+const clock = (s = 0) =>
+  Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+type Props = {
+  part: Pick<Part, "kind" | "path">;
+  p: Palette;
+  volume: number;
+  unmute: () => void;
+};
 function AudioClip({ part, p, volume, unmute }: Props) {
   const player = useAudioPlayer({ uri: photo(part.path!).uri });
   const state = useAudioPlayerStatus(player);
@@ -23,13 +30,12 @@ function AudioClip({ part, p, volume, unmute }: Props) {
     <>
       <Record size={120} />
       <Text style={{ color: p.ink, fontSize: 18 }}>
-        {Math.floor(state.currentTime || 0)} / {Math.floor(state.duration || 0)}{" "}
-        s
+        {clock(state.currentTime)} / {clock(state.duration)}
       </Text>
       <Action
         p={p}
         solid
-        label={!volume ? "Enable playback" : state.playing ? "Pause" : "Play"}
+        label={!volume ? "Turn sound on" : state.playing ? "Pause" : "Play"}
         press={async () => {
           if (!volume) return unmute();
           if (state.playing) return player.pause();
@@ -66,7 +72,7 @@ function VideoClip({ part, p, volume, unmute }: Props) {
         contentFit="contain"
         style={{ width: "100%", height: 320, backgroundColor: "#071515" }}
       />
-      {!volume && <Action p={p} label="Enable playback sound" press={unmute} />}
+      {!volume && <Action p={p} label="Turn sound on" press={unmute} />}
     </>
   );
 }

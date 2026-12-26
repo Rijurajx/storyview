@@ -9,11 +9,11 @@ See QA.md for 25–26 December 2026 evidence. Track owner, status, dependencies,
 | 02 | 00 | Local schema, media storage and fixtures. Migrations and interrupted imports tested | Implemented · Codex, schema and failure tests pass. Native interruption and iOS storage QA pending |
 | 03 | 01,02 | First mobile slice from brief. Two linked memories, photo and text, independent songs, offline restart | Android rehearsal passed · Codex. iOS restart pending |
 | 04 | 01 | First website slice. Responsive river hero, chapters, time, theme, sound and accessible alternatives | Chrome rehearsal passed · Codex. Screen reader, touch and other browser QA pending |
-| 05 | 03 | Complete memory editing, letters, selected media, video, recording, feelings, undo and accessible board arrangement | Partial · Codex, notes, letters, reorder and single edit undo tested. Camera, voice, video and local audio rehearsed on Android. Removal logic tested. Device QA, board layout and feelings open |
-| 06 | 05 | Place detail, timeline, map or offline place list, search, seasonal comparisons and meaningful empty states | Partial · reusable places, timestamps, name search and chronological list. Seasonal comparisons and device QA open |
-| 07 | 04 | Board and voice demos, floating letter, optional return state, local postcard export, closing scene and release-aware download | Partial · interactive prints, river audio, local PNG postcard and release status. Voice and return state open |
-| 08 | 05,07 | Shared emotional motifs in the app, postcard import, fireflies, original soundscapes and touch feedback. Verify mute and motion | Open |
-| 09 | 06 | Silent visit detection, delayed prompts and manual fallback. Field-test arrival, departure, denial and re-entry | Open |
+| 05 | 03 | Complete memory editing, letters, selected media, video, recording, feelings, undo and accessible board arrangement | Partial · Claude, free table with button equivalents, seasons, feelings, rename, delete with Undo and drafts rehearsed on Android. Real phone, TalkBack and iOS QA open |
+| 06 | 05 | Place detail, timeline, map or offline place list, search, seasonal comparisons and meaningful empty states | Partial · Claude, Moments, Then & now, place pages and name search. Map omitted. Device QA open |
+| 07 | 04 | Board and voice demos, floating letter, optional return state, local postcard export, closing scene and release-aware download | Partial · Claude, captioned Voices chapter added and tested in Chrome. Optional return state, Safari and touch QA open |
+| 08 | 05,07 | Shared emotional motifs in the app, postcard import, fireflies, original soundscapes and touch feedback. Verify mute and motion | Partial · Claude, fireflies, touch feedback, shared springs and arrival. Postcard import and extra soundscapes open |
+| 09 | 06 | Silent visit detection, delayed prompts and manual fallback. Field-test arrival, departure, denial and re-entry | Partial · Claude, visit rules tested in Node, permissions, region task and manual path written. No field test of a real arrival and departure |
 | 10 | 05 | Optional on-device model and scoped reflection with source, opt-out, removal and offline tests | Partial · verified Android local descriptions, speech files, scoped dialogue, saved tones and voice review. Physical mic, iOS, quality and safety QA open |
 | 11 | 05 | Portable archive and validated restore. Optional selected cloud photo import with disclosure | Partial · Android file round trip and system pickers. Live provider and iOS checks open |
 | 12 | 11 | Optional account backup and recovery after privacy review and successful encrypted restore tests | Prototype only · private loopback tested, disabled pending review and HTTPS device tests |
@@ -33,3 +33,6 @@ Implemented reviewed drafts, optional downloads and file installs, local CPU dia
 
 10 · active · Codex. Add explicit offline spoken playback, verify mute and fallback paths and update recovery checks.
 10 · partial · Codex. Implemented user-triggered spoken playback, settings preview, startup cleanup and coverage for encrypted caption recovery. Muted and unavailable paths verified. Keep audible synthesis and interruption QA open pending a device with installed voices.
+
+### Scrapbook, navigation and Voices · Claude · 26 December 2026
+05/06/07/08/09 and five reported fixes. See D21–D30 and the matching section in QA.md. Remaining: field-test visits, TalkBack and VoiceOver, large type on small phones, iOS native run.

@@ -66,3 +66,30 @@ Show an editable draft in When & where. Preserve existing words when appending, 
 ### Listening to a reply
 
 Let the reader choose when a reply becomes sound. A place speaks a little more slowly than a memory. A song moves a little faster. Tender, Curious and Playful subtly adjust pace and pitch. The voice remains synthetic. Keep the reply readable when muted or when the device has no offline voice. Offer a sample sentence under Sound & light so the listener can check the voice without exposing personal material.
+
+## One river, four banks · 26 December 2026 · Claude
+
+This revision replaces the single scrolling home. The aim is that a person always knows three things: where they are, how they got here, and what they can do next.
+
+### Finding your way
+- **Boards, Moments, Places and Songs** sit in a floating bar. An amber light glides to the tab you are in. Each tab remembers its page. Tapping the tab again returns to its beginning.
+- **＋** is always in the middle, within thumb reach. It names where the new thing will go before asking what it is, and lets you change that.
+- The back button carries the name of the page behind it. Memories on one board also turn like pages, with "2 of 5" and dots.
+- Browsing pages slide in sideways with a slight tilt, like paper. Focused tasks (write, record, date) rise from below and put the bar away.
+- **⋯** always holds rename, song and delete. The same sheet, in the same place, for boards, memories, places and pieces.
+- Long lists arrive a page at a time. Moments loads twenty at a time and marks each year.
+
+### Never a dead end, never a scolding
+Empty pages say what will gather there and how to begin. Errors say what happened and what still works. Words save as they are written, so leaving needs no warning. Deleting a board or memory says what goes with it, then still allows Undo. Counts are never streaks.
+
+### Touch
+Every control uses one `Bubble`: compress to 94%, overshoot slightly, rest. A selection tap and an optional water drop go with it. Both can be turned off. Lifting a memory from the table raises it and turns it a little. Reduced motion or Still scene replaces springs, drift and slides with short fades.
+
+### Arrival
+The native splash shows the mark on paper, or on night. The app continues that same frame: the sun rises, two ripples cross, the name appears, and it opens. About two seconds, skipped by a tap, a short dissolve with reduced motion. The icon is a paper boat in front of a low sun. Three welcome pages appear once, only for an empty library, and can be reopened from Settings.
+
+### Feelings and seasons
+Five seasons, including Monsoon. Six feelings: Warm, Calm, Joyful, Grateful, Longing, Heavy. Always chosen by the person, always removable, never guessed, never passed to Firefly. Each feeling has a colour and always its word.
+
+### Voices, on the web
+Three written conversations, each shown with the kept words it draws on. Captions appear in time, or all at once. Nothing plays by itself. Read aloud appears only when sound is on and the device has its own English voice.

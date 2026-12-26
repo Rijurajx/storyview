@@ -1,5 +1,6 @@
 import { excerptsFor, type Source } from "./context.ts";
 import type { DB } from "./store.ts";
+import { concepts, digits, english, overlap, words } from "./concepts.ts";
 
 export type Subject = {
   kind: "memory" | "place" | "song";
@@ -157,7 +158,10 @@ export function passages(entries: Source[]): Source[] {
   });
 }
 
-// A conservative check for common invented details, not a general fact checker.
+// Hold back details the person never gave. Every sentence is checked for
+// numbers, names, colours, weather, seasons and family in ten languages.
+// Outside English the check is weaker, so Firefly may ask but barely tell:
+// statements must be built mostly from the person's own words.
 export function groundedReply(
   raw: string,
   subject: Subject,
@@ -165,7 +169,8 @@ export function groundedReply(
   history: Turn[],
   message: string,
 ) {
-  const answer = readable(raw);
+  const answer = readable(raw)?.replace(/^["“]|["”]$/g, "");
+  if (!answer) return null;
   const support = [
     subject.name,
     ...selected.map((s) => s.text.slice(0, 160)),
@@ -173,22 +178,33 @@ export function groundedReply(
     message,
   ]
     .join(" ")
-    .toLowerCase();
-  const claims =
-    answer?.match(
-      /\b(?:red|orange|yellow|green|blue|purple|pink|white|black|gr[ae]y|golden|snow(?:ing|y)?|rain(?:ing|y)?|cloud(?:y|s)?|sunset|sunrise|winter|summer|autumn|spring|mother|father|sister|brother|daughter|son|grandma|grandpa|\d{4})\b/gi,
-    ) ?? [];
-  if (
-    !answer ||
-    claims.some(
-      (c) => !new RegExp("\\b" + c.toLowerCase() + "\\b").test(support),
-    )
-  )
-    return null;
-  return answer
-    .replace(/^["“]|["”]$/g, "")
-    .replace(/([.!?])\s+/g, "$1\n")
-    .split("\n")
-    .slice(0, 2)
-    .join(" ");
+    .normalize("NFC");
+  const known = concepts(support);
+  const numbers = new Set(digits(support));
+  const given = new Set(words(support));
+  const confident = english(answer);
+  const kept = (answer.match(/[^.!?।。！？؟]+[.!?।。！？؟…"”]*/gu) || [])
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((sentence) => {
+      if ([...concepts(sentence, !confident)].some((c) => !known.has(c)))
+        return false;
+      if (digits(sentence).some((n) => !numbers.has(n))) return false;
+      // A capital inside a sentence is a name, except where nouns take capitals.
+      const names = confident
+        ? sentence.match(/(?<=[\p{L},;]\s)\p{Lu}\p{Ll}{2,}/gu) || []
+        : [];
+      if (names.some((n) => !given.has(n.toLowerCase()))) return false;
+      return (
+        confident ||
+        /[?？؟]/.test(sentence) ||
+        overlap(sentence, support.toLowerCase()) >= 0.5
+      );
+    });
+  return kept.slice(0, 2).join(" ") || null;
+}
+// When nothing survives the check, hand the moment back in the person's words.
+export function plainInvitation(subject: Subject, selected: Source[]) {
+  const line = (selected[0]?.text || subject.name).split("\n")[0].slice(0, 90);
+  return "“" + line + "” What would you add to that?";
 }

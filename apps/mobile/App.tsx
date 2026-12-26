@@ -1,133 +1,79 @@
-import { useReading } from "./useReading";
-import { playerFor } from "./context";
-import type { Subject } from "./dialogue";
-import { Models } from "./LocalAI";
 import React, {
+  useCallback,
   useEffect,
-  useState,
+  useMemo,
+  useReducer,
   useRef,
-  createContext,
-  useContext,
+  useState,
 } from "react";
 import {
   AccessibilityInfo,
-  Alert,
-  Animated,
   AppState,
   BackHandler,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
   StatusBar,
-  Switch,
   Text,
-  TextInput,
-  useColorScheme,
   View,
+  useColorScheme,
 } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Path, Circle } from "react-native-svg";
-import Slider from "@react-native-community/slider";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import { useFonts } from "expo-font";
-import { useAudioPlayer, setAudioModeAsync } from "expo-audio";
-import { Details } from "./Details";
-import { Capture } from "./Capture";
-import { OnlineSong, Playback } from "./Playback";
-import { chooseMedia } from "./media";
-import { BackupPanel } from "./BackupPanel";
-import { recordShelf } from "./context";
-import { Places } from "./Places";
-import { Firefly } from "./Firefly";
+import * as Haptics from "expo-haptics";
+import * as Notifications from "expo-notifications";
+import * as SplashScreen from "expo-splash-screen";
 import {
   palettes,
-  defaults,
   restore,
   volume,
-  type Settings,
+  type Settings as Values,
 } from "../../packages/tokens";
+import { BackupPanel } from "./BackupPanel";
+import { Firefly } from "./Firefly";
+import { Models } from "./LocalAI";
+import { Copy, Overlays, Theme, Title, sheet, toast, type Look } from "./kit";
+import { open } from "./library";
+import { NavContext, Page, Stage, TabBar, type Travel } from "./nav";
 import {
-  BoardCover,
-  Landscape,
-  Print,
-  Record,
-  SamplePhoto,
-  Stack,
-  Stationery,
-  preview,
-  sampleCover,
-} from "./Materials";
+  below,
+  browsing,
+  canLeave,
+  start,
+  top,
+  travel,
+  type Route,
+  type Target,
+} from "./route";
 import * as store from "./store";
-import { files, open, photo } from "./library";
-const Theme = createContext({
-  p: palettes.light,
-  still: true,
-  font: undefined as string | undefined,
-});
-function Button({
-  label,
-  action,
-  primary = false,
-  children,
-}: {
-  label: string;
-  action: () => void;
-  primary?: boolean;
-  children?: React.ReactNode;
-}) {
-  const { p, still } = useContext(Theme);
-  const scale = useRef(new Animated.Value(1)).current;
-  const press = (down: boolean) => {
-    if (still) return scale.setValue(1);
-    const opts = { toValue: down ? 0.96 : 1, useNativeDriver: true };
-    (down
-      ? Animated.timing(scale, { ...opts, duration: 85 })
-      : Animated.spring(scale, {
-          ...opts,
-          stiffness: 330,
-          damping: 21,
-          mass: 0.7,
-        })
-    ).start();
-  };
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={action}
-      onPressIn={() => press(true)}
-      onPressOut={() => press(false)}
-    >
-      <Animated.View
-        style={{
-          minHeight: 48,
-          minWidth: 48,
-          paddingHorizontal: 8,
-          justifyContent: "center",
-          alignItems: "center",
-          transform: [{ scale }],
-          borderRadius: 26,
-          backgroundColor: primary ? p.accent : "transparent",
-        }}
-      >
-        {children ?? (
-          <Text style={{ fontSize: 16, color: primary ? p.paper : p.ink }}>
-            {label}
-          </Text>
-        )}
-      </Animated.View>
-    </Pressable>
-  );
-}
-function Library({ db }: { db: ReturnType<typeof open> }) {
+import { invitation } from "./visits";
+import { sync } from "./invitations";
+import { addSheet } from "./screens/Add";
+import { Arrival } from "./screens/Arrival";
+import { Board, tableView } from "./screens/Board";
+import { Boards, copySample, newBoard } from "./screens/Boards";
+import { Details } from "./screens/Details";
+import { CapturePage, Held, Media, Online } from "./screens/Media";
+import { Memory } from "./screens/Memory";
+import { Moments } from "./screens/Moments";
+import { PlacePage, Places } from "./screens/Places";
+import { Settings, settingsChange } from "./screens/Settings";
+import { Songs } from "./screens/Songs";
+import { VisitPage } from "./screens/Visit";
+import { Welcome } from "./screens/Welcome";
+import { SongPage, Write } from "./screens/Write";
+import { Years } from "./screens/Years";
+
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+type Base = ReturnType<typeof open>;
+
+function Library({ db }: { db: Base }) {
   const [settings, set] = useState(() =>
     restore(
       db.getFirstSync<{ value: string }>("SELECT value FROM prefs WHERE id=1")
         ?.value ?? null,
     ),
   );
-  const [systemStill, reduce] = useState(true);
-  const [fonts] = useFonts({
+  const [systemStill, reduce] = useState(false);
+  const [loaded, failed] = useFonts({
     Hand: require("@expo-google-fonts/caveat/500Medium/Caveat_500Medium.ttf"),
     Lora: require("@expo-google-fonts/lora/400Regular/Lora_400Regular.ttf"),
     Italic: require("@expo-google-fonts/lora/400Regular_Italic/Lora_400Regular_Italic.ttf"),
@@ -137,56 +83,53 @@ function Library({ db }: { db: ReturnType<typeof open> }) {
     (settings.theme === "system" ? system : settings.theme) === "dark";
   const p = dark ? palettes.dark : palettes.light;
   const still = systemStill || settings.still;
-  const font = fonts ? "Italic" : undefined;
   const river = useAudioPlayer(require("./assets/river.wav"));
-  const tap = useAudioPlayer(require("./assets/drop.wav"));
+  const drop = useAudioPlayer(require("./assets/drop.wav"));
   const [playing, play] = useState(false);
-  const [busy, working] = useState(false);
-  const [bid, board] = useState(0),
-    [mid, memory] = useState(0),
-    [pid, print] = useState(0);
-  const [panel, show] = useState<
-    | ""
-    | "settings"
-    | "board"
-    | "memory"
-    | "note"
-    | "letter"
-    | "song"
-    | "link"
-    | "attach"
-    | "details"
-    | "camera"
-    | "voice"
-    | "firefly"
-    | "models"
-    | "records"
-    | "places"
-    | "backup"
-    | "online"
-  >("");
-  const [arranging, arrange] = useState(false);
-  const [editing, choose] = useState<store.Part | null>(null);
-  const [undo, remember] = useState<{
-    memory: number;
-    apply: () => void;
-  } | null>(null);
-  const [text, edit] = useState(""),
-    [url, link] = useState("");
-  const [, refresh] = React.useReducer((n) => n + 1, 0);
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const [nav, move] = useReducer(travel, undefined, start);
+  const [arriving, arrive] = useState(true);
+  const [welcoming, welcome] = useState(
+    () =>
+      !settings.welcomed &&
+      !db.getAllSync("SELECT 1 FROM boards LIMIT 1").length,
+  );
+  const working = useRef(false);
+  const guards = useRef(new Map<number, () => boolean>());
+  const now = useRef({ nav, settings });
+  now.current = { nav, settings };
+
   const last = useRef(0);
-  const sound = () => {
-    if (volume(settings, "effects") && Date.now() - last.current > 320) {
-      last.current = Date.now();
-      tap
-        .seekTo(0)
-        .then(() => {
-          if (AppState.currentState === "active") tap.play();
-        })
-        .catch(() => {});
-    }
-  };
+  const feel = useCallback<Look["feel"]>(
+    (kind = "tap") => {
+      const { settings } = now.current;
+      if (settings.touch)
+        void (
+          kind === "tap"
+            ? Haptics.selectionAsync()
+            : Haptics.impactAsync(
+                kind === "lift"
+                  ? Haptics.ImpactFeedbackStyle.Medium
+                  : Haptics.ImpactFeedbackStyle.Soft,
+              )
+        ).catch(() => {});
+      if (volume(settings, "effects") && Date.now() - last.current > 320) {
+        last.current = Date.now();
+        drop
+          .seekTo(0)
+          .then(() => {
+            if (AppState.currentState === "active") drop.play();
+          })
+          .catch(() => {});
+      }
+    },
+    [drop],
+  );
+  const quiet = useCallback(() => {
+    play(false);
+    river.pause();
+    drop.pause();
+  }, [river, drop]);
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(reduce);
     const motion = AccessibilityInfo.addEventListener(
@@ -197,1016 +140,311 @@ function Library({ db }: { db: ReturnType<typeof open> }) {
       playsInSilentMode: false,
       shouldPlayInBackground: false,
     }).catch(() => {});
+    void sync(db).catch(() => {});
     const sub = AppState.addEventListener("change", (s) => {
-      if (s !== "active") {
-        play(false);
-        river.pause();
-        tap.pause();
-      }
+      if (s !== "active") quiet();
+      // An invitation may have come due while the app was away.
+      else refresh();
     });
     return () => {
       sub.remove();
       motion.remove();
     };
-  }, [river, tap]);
+  }, [db, quiet]);
   useEffect(() => {
     river.volume = volume(settings, "ambience");
-    tap.volume = volume(settings, "effects");
+    drop.volume = volume(settings, "effects");
     river.loop = true;
     if (playing && river.volume) river.play();
     else river.pause();
-    if (!tap.volume) tap.pause();
-  }, [playing, settings, river, tap]);
-  function run(fn: () => void) {
-    try {
-      fn();
-      refresh();
-    } catch {
-      Alert.alert("Couldn’t save", "Check the available space and try again.");
-    }
-  }
-  function update(change: Partial<Settings>) {
-    run(() => {
-      const next = { ...settings, ...change };
-      db.runSync(
-        "INSERT OR REPLACE INTO prefs VALUES(1,?)",
-        JSON.stringify(next),
-      );
-      set(next);
-      if (next.muted || !next.river) play(false);
-    });
-  }
-  const boards = db.getAllSync<
-    store.Board & {
-      cover: string | null;
-      illustration: store.Memory["illustration"];
-    }
-  >(`
- SELECT boards.*,
- (SELECT path FROM parts JOIN memories ON parts.memory=memories.id WHERE memories.board=boards.id AND path IS NOT NULL AND parts.kind='photo' ORDER BY memories.id,position LIMIT 1) AS cover,
- (SELECT illustration FROM memories WHERE board=boards.id AND illustration IS NOT NULL ORDER BY id LIMIT 1) AS illustration
- FROM boards ORDER BY id DESC`);
-  const b = boards.find((i) => i.id === bid);
-  const memories = db.getAllSync<store.Memory>(
-    "SELECT * FROM memories WHERE board=? ORDER BY id",
-    bid,
-  );
-  const m = memories.find((i) => i.id === mid);
-  const parts = db.getAllSync<store.Part>(
-    "SELECT * FROM parts WHERE memory=? ORDER BY position",
-    mid,
-  );
-  const image = parts.find((i) => i.id === pid);
-  const edges = db.getAllSync<{ a: number; b: number }>(
-    "SELECT a,b FROM threads WHERE board=?",
-    bid,
-  );
-  const adjacent = (id: number) =>
-    edges.some(
-      (e) => (e.a === mid && e.b === id) || (e.b === mid && e.a === id),
-    );
-  function back() {
-    if (busy) return true;
-    if (!panel && !pid && arranging) {
-      arrange(false);
-      return true;
-    }
-    if (panel) show("");
-    else if (pid) print(0);
-    else if (mid) memory(0);
-    else if (bid) board(0);
-    else return false;
-    return true;
-  }
-  useEffect(() => {
-    scroll.current?.scrollTo({ y: 0, animated: false });
-    const sub = BackHandler.addEventListener("hardwareBackPress", back);
-    return () => sub.remove();
-  }, [panel, bid, mid, pid, arranging, busy]);
-  function form(kind: typeof panel, part?: store.Part) {
-    choose(part || null);
-    edit(part?.body || "");
-    link("");
-    show(kind);
-  }
-  const owner = image || m || b;
-  const [detailsId, setDetails] = useState(0);
-  const places = db.getAllSync<{ id: number; name: string }>(
-    "SELECT id,name FROM places",
-  );
-  const describe = (item: store.Moment) =>
-    [
-      item.stamp,
-      places.find((place) => place.id === item.place_id)?.name,
-      item.lat !== null ? "Position saved" : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  function quiet() {
-    play(false);
-    river.pause();
-    tap.pause();
-  }
-  function metadata(id: number) {
-    setDetails(id);
-    show("details");
-  }
-  const selected = parts.find((part) => part.id === detailsId) || m!;
+    if (!drop.volume) drop.pause();
+  }, [playing, settings, river, drop]);
 
-  const target = image ? "parts" : m ? "memories" : "boards";
-  function save() {
-    if (!text.trim()) return Alert.alert("Write a few words to save.");
-    run(() => {
-      if (panel === "board") board(store.addBoard(db, text.trim()));
-      if (panel === "memory") memory(store.addMemory(db, bid, text.trim()));
-      if (panel === "note" || panel === "letter") {
-        if (editing) {
-          store.revise(db, editing.id, text.trim());
-          remember({
-            memory: mid,
-            apply: () => store.revise(db, editing.id, editing.body!),
-          });
-        } else if (panel === "letter") store.addLetter(db, mid, text.trim());
-        else store.write(db, mid, text.trim());
-      }
-      if (panel === "song" && owner) {
-        try {
-          store.setSong(db, target, owner.id, text.trim(), url.trim());
-        } catch {
-          Alert.alert(
-            "Check the song",
-            "Use a full HTTPS link without a username or password.",
-          );
-          return;
-        }
-      }
-      show("");
-      sound();
-    });
-  }
-  async function keep(media: store.Media) {
+  const save = useCallback((action: () => void) => {
     try {
-      const id = await store.attach(db, files, mid, media);
+      action();
       refresh();
-      metadata(id);
       return true;
     } catch {
-      Alert.alert(
-        "Couldn’t save",
-        "Check the available storage or try another format.",
-      );
+      toast("That didn’t save. Check the free space and try again.");
       return false;
     }
-  }
-  async function pick(fromFiles: boolean) {
-    if (busy) return;
-    working(true);
-    try {
-      const items = await chooseMedia(fromFiles);
-      let failures = 0,
-        first = 0;
-      for (const item of items) {
-        try {
-          const id = await store.attach(db, files, mid, item);
-          if (!first) first = id;
-        } catch {
-          failures++;
-        }
+  }, []);
+  const change = useCallback(
+    (patch: Partial<Values>) => {
+      const next = { ...now.current.settings, ...patch };
+      now.current.settings = next;
+      set(next);
+      save(() =>
+        db.runSync(
+          "INSERT OR REPLACE INTO prefs VALUES(1,?)",
+          JSON.stringify(next),
+        ),
+      );
+      if (next.muted || !next.river) play(false);
+    },
+    [db, save],
+  );
+  settingsChange.run = change;
+  tableView.set = (table) => change({ table });
+
+  const actions = useMemo<Travel>(() => {
+    const exists = (route: Route) => {
+      const has = (table: string, id: number) =>
+        db.getAllSync(`SELECT 1 FROM ${table} WHERE id=?`, id).length > 0;
+      switch (route.name) {
+        case "board":
+          return has("boards", route.params.id);
+        case "memory":
+          return has("memories", route.params.id);
+        case "place":
+          return has("places", route.params.id);
+        case "visit":
+          return has("places", route.params.place);
+        case "years":
+          return !route.params.place || has("places", route.params.place);
+        case "media":
+          return (
+            has("memories", route.params.memory) &&
+            db.getAllSync(
+              "SELECT 1 FROM parts WHERE memory=? AND path IS NOT NULL",
+              route.params.memory,
+            ).length > 0
+          );
+        case "write":
+        case "capture":
+          return has("memories", route.params.memory);
+        case "details":
+        case "song":
+          return has(route.params.table, route.params.id);
+        default:
+          return true;
       }
-      if (first) {
-        refresh();
-        if (items.length === 1) metadata(first);
-        else show("");
-      }
-      if (failures)
-        Alert.alert(
-          "Some items were unavailable",
-          String(items.length - failures) +
-            " saved. Try a standard JPEG, MP4, M4A, MP3 or WAV file.",
-        );
-    } catch {
-      Alert.alert("Picker unavailable", "Choose another file or write a note.");
-    } finally {
-      working(false);
-    }
-  }
-  const previewVoice = useReading(settings.master, settings.muted);
+    };
+    return {
+      db,
+      go: (name, params) =>
+        move({ type: "push", to: { name, params } as unknown as Target }),
+      swap: (name, params, side) =>
+        move({
+          type: "replace",
+          to: { name, params } as unknown as Target,
+          side,
+        }),
+      back: () => {
+        if (working.current) return;
+        const key = top(now.current.nav).key;
+        if (guards.current.get(key)?.()) return;
+        quiet();
+        move({ type: "back" });
+      },
+      guard: (key, ask) => {
+        if (ask) guards.current.set(key, ask);
+        else guards.current.delete(key);
+      },
+      tab: (tab) => {
+        quiet();
+        move({ type: "tab", tab });
+      },
+      save,
+      refresh,
+      prune: () => move({ type: "prune", keep: exists }),
+      quiet,
+      busy: (on) => {
+        working.current = on;
+      },
+      add: () => {},
+    };
+  }, [db, quiet, save]);
   useEffect(() => {
-    if (panel !== "settings") previewVoice.stop();
-  }, [panel]);
-  const [subject, setSubject] = useState<Subject | null>(null);
-  function talk(to: Subject) {
-    quiet();
-    setSubject(to);
-    show("firefly");
-  }
-  const tracks = panel === "records" ? recordShelf(db) : [];
-  const title = (value: string) => (
-    <Text
-      accessibilityRole="header"
-      style={{ color: p.ink, fontFamily: font, fontSize: 35 }}
-    >
-      {value}
-    </Text>
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (working.current) return true;
+      if (sheet.close()) return true;
+      if (canLeave(now.current.nav)) return false;
+      actions.back();
+      return true;
+    });
+    return () => sub.remove();
+  }, [actions]);
+
+  // Opening the notification leads to the page for that visit.
+  const response = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    if (!response?.notification.request.content.data?.visit) return;
+    const visit = invitation(db, Date.now());
+    if (visit) actions.go("visit", { place: visit.place });
+    Notifications.clearLastNotificationResponse();
+  }, [response]);
+
+  const look = useMemo<Look>(
+    () => ({ p, dark, still, fonts: loaded || !!failed, settings, feel }),
+    [p, dark, still, loaded, failed, settings, feel],
   );
-  const copy = (value: string) => (
-    <Text selectable style={{ fontSize: 17, lineHeight: 26, color: p.soft }}>
-      {value}
-    </Text>
-  );
-  const row = {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-  } as const;
-  const input = {
-    color: p.ink,
-    borderBottomWidth: 1,
-    borderColor: p.soft,
-    fontSize: 19,
-    minHeight: 52,
-    padding: 10,
+  const title = (table: "boards" | "memories" | "places", id: number) =>
+    db.getAllSync<{ title: string }>(
+      `SELECT ${table === "places" ? "name" : "title"} title FROM ${table} WHERE id=?`,
+      id,
+    )[0]?.title;
+  const name = (r: Route): string => {
+    switch (r.name) {
+      case "board":
+        return title("boards", r.params.id) || "Boards";
+      case "memory":
+        return title("memories", r.params.id) || "Memory";
+      case "place":
+        return title("places", r.params.id) || "Places";
+      case "media":
+        return "This moment";
+      case "years":
+        return "Then & now";
+      case "backup":
+        return "Backup";
+      case "models":
+        return "On-device AI";
+      default:
+        return r.name[0].toUpperCase() + r.name.slice(1);
+    }
   };
-  const song = owner && (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-      <Record size={image ? 72 : 50} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: p.soft, letterSpacing: 1.4, fontSize: 12 }}>
-          {image
-            ? "LINKED TO THIS " + image.kind.toUpperCase()
-            : m
-              ? "MEMORY SONG"
-              : "BOARD SONG"}
-        </Text>
-        {owner.url && (
-          <Button
-            label={owner.song + " ↗"}
-            action={() => {
-              quiet();
-              show("online");
-            }}
+  const here = top(nav);
+  const memory = here.name === "memory" ? here.params.id : undefined;
+  const board = here.name === "board" ? here.params.id : undefined;
+  const add = () => addSheet(actions, { board, memory });
+  const hint = memory
+    ? "Add to " + title("memories", memory)
+    : board
+      ? "Add a memory to " + title("boards", board)
+      : "Keep something new";
+  const draw = (r: Route) => {
+    switch (r.name) {
+      case "boards":
+        return <Boards />;
+      case "moments":
+        return <Moments />;
+      case "places":
+        return <Places />;
+      case "songs":
+        return <Songs />;
+      case "board":
+        return <Board {...r.params} />;
+      case "memory":
+        return <Memory {...r.params} />;
+      case "place":
+        return <PlacePage {...r.params} />;
+      case "media":
+        return <Media {...r.params} />;
+      case "years":
+        return <Years {...r.params} />;
+      case "write":
+        return <Write {...r.params} />;
+      case "capture":
+        return <CapturePage {...r.params} />;
+      case "held":
+        return <Held id={r.params.key} />;
+      case "details":
+        return <Details {...r.params} />;
+      case "song":
+        return <SongPage {...r.params} />;
+      case "online":
+        return <Online {...r.params} />;
+      case "visit":
+        return <VisitPage {...r.params} />;
+      case "firefly":
+        return (
+          <Page title={r.params.subject.name}>
+            <Firefly
+              p={p}
+              db={db}
+              subject={r.params.subject}
+              master={settings.master}
+              muted={settings.muted}
+              mute={(muted) => change({ muted, master: settings.master || 65 })}
+              reply={(to, value) => {
+                if (!save(() => store.write(db, to, value))) return;
+                feel("keep");
+                toast("Your words are kept in " + title("memories", to));
+              }}
+            />
+          </Page>
+        );
+      case "settings":
+        return (
+          <Settings
+            playing={playing}
+            listen={play}
+            welcome={() => welcome(true)}
           />
-        )}
-        <View style={row}>
-          <Button
-            label={owner.url ? "Change song" : "＋ Link song"}
-            action={() => {
-              edit(owner.song || "");
-              link(owner.url || "");
-              show("song");
-            }}
-          />
-          {owner.url && (
-            <Button
-              label="Remove song"
-              action={() =>
-                Alert.alert("Remove this link?", undefined, [
-                  { text: "Cancel" },
-                  {
-                    text: "Remove",
-                    onPress: () =>
-                      run(() =>
-                        store.setSong(db, target, owner.id, null, null),
-                      ),
-                  },
-                ])
-              }
+        );
+      case "models":
+        return (
+          <Page title="On-device AI">
+            <Models p={p} />
+          </Page>
+        );
+      case "backup":
+        return (
+          <Page title="Backup & restore">
+            <Backup db={db} />
+          </Page>
+        );
+    }
+  };
+  const settled = (then?: () => void) => {
+    change({ welcomed: true });
+    welcome(false);
+    then?.();
+  };
+  return (
+    <Theme.Provider value={look}>
+      <NavContext.Provider value={actions}>
+        <View
+          style={{ flex: 1, backgroundColor: p.paper }}
+          onLayout={() => void SplashScreen.hideAsync().catch(() => {})}
+        >
+          <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
+          <View
+            style={{ flex: 1 }}
+            accessibilityElementsHidden={welcoming || arriving}
+            importantForAccessibility={
+              welcoming || arriving ? "no-hide-descendants" : "auto"
+            }
+          >
+            <Stage
+              nav={nav}
+              gone={(key) => move({ type: "gone", key })}
+              draw={draw}
+              name={name}
+            />
+            <TabBar nav={nav} go={actions.tab} add={add} hint={hint} />
+          </View>
+          {welcoming && (
+            <Welcome
+              skip={() => settled()}
+              begin={() => settled(() => newBoard(actions))}
+              sample={() => settled(() => copySample(actions))}
             />
           )}
+          <Overlays lift={browsing(here.name) ? 104 : 26} />
+          {arriving && <Arrival done={() => arrive(false)} />}
         </View>
-      </View>
-    </View>
-  );
-  return (
-    <Theme.Provider value={{ p, still, font }}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: p.paper }}>
-        <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
-          <ScrollView
-            ref={scroll}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: 22, gap: 18, paddingBottom: 70 }}
-          >
-            <View style={row}>
-              {panel || bid ? (
-                <Button label="‹ Back" action={back} />
-              ) : (
-                <View style={{ ...row, gap: 7 }}>
-                  <Svg width={34} height={30}>
-                    <Path
-                      stroke={p.ink}
-                      fill="none"
-                      d="M1 19Q9 16 17 19T33 19M1 24Q9 21 17 24T33 24M8 16A9 9 0 0 1 26 16M17 1V5M3 7L6 10M31 7L28 10"
-                    />
-                  </Svg>
-                  <Text
-                    style={{
-                      fontFamily: fonts ? "Lora" : undefined,
-                      fontSize: 22,
-                      color: p.ink,
-                    }}
-                  >
-                    Storyview
-                  </Text>
-                </View>
-              )}
-              {panel === "" && (
-                <Button label="Sound & light" action={() => show("settings")} />
-              )}
-            </View>
-            {panel === "models" ? (
-              <>
-                {title("On-device AI")}
-                <Models p={p} />
-              </>
-            ) : panel === "records" ? (
-              <>
-                {title("Songs")}
-                {tracks.length === 0 &&
-                  copy("Link a song or add music from Files to see it here.")}
-                {tracks.map((group, i) => (
-                  <View key={i} style={{ gap: 6 }}>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 15,
-                      }}
-                    >
-                      <Record size={70} />
-                      <Text
-                        style={{
-                          fontFamily: font,
-                          fontSize: 23,
-                          color: p.ink,
-                          flex: 1,
-                        }}
-                      >
-                        {group[0].title}
-                      </Text>
-                    </View>
-                    <Button
-                      label={"✦ Talk to " + group[0].title}
-                      action={() =>
-                        talk({
-                          kind: "song",
-                          name: group[0].title,
-                          identity: group[0].url
-                            ? playerFor(group[0].url)?.src || group[0].url
-                            : "file-" + group[0].part,
-                          memories: group.flatMap((item) =>
-                            item.memory
-                              ? [item.memory]
-                              : db
-                                  .getAllSync<{ id: number }>(
-                                    "SELECT id FROM memories WHERE board=?",
-                                    item.board,
-                                  )
-                                  .map((m) => m.id),
-                          ),
-                        })
-                      }
-                    />
-                    {group.map((item, j) => (
-                      <Button
-                        key={j}
-                        label={item.description + " ›"}
-                        action={() => {
-                          quiet();
-                          board(item.board);
-                          memory(item.memory);
-                          print(item.part);
-                          show(item.url ? "online" : "");
-                        }}
-                      />
-                    ))}
-                  </View>
-                ))}
-              </>
-            ) : panel === "places" ? (
-              <>
-                {title("Places")}
-                <Places
-                  talk={(name, ids) =>
-                    talk({ kind: "place", name, memories: ids })
-                  }
-                  db={db}
-                  p={p}
-                  open={(b, m, a) => {
-                    quiet();
-                    board(b);
-                    memory(m);
-                    print(a);
-                    show("");
-                  }}
-                />
-              </>
-            ) : panel === "backup" ? (
-              <>
-                {title("Your backup")}
-                <BackupPanel db={db} p={p} busy={busy} working={working} />
-              </>
-            ) : panel === "details" ? (
-              <>
-                {title("When & where")}
-                <Details
-                  p={p}
-                  db={db}
-                  item={selected}
-                  close={() => {
-                    show("");
-                    refresh();
-                  }}
-                />
-              </>
-            ) : panel === "online" ? (
-              <>
-                {title(owner!.song!)}
-                <OnlineSong p={p} url={owner!.url!} />
-              </>
-            ) : panel === "firefly" ? (
-              <>
-                {title("✦ " + subject!.name)}
-                <Firefly
-                  p={p}
-                  db={db}
-                  subject={subject!}
-                  master={settings.master}
-                  muted={settings.muted}
-                  mute={(muted) =>
-                    update({ muted, master: settings.master || 65 })
-                  }
-                  reply={(destination, value) =>
-                    run(() => {
-                      store.write(db, destination, value);
-                      show("");
-                    })
-                  }
-                />
-              </>
-            ) : panel === "camera" || panel === "voice" ? (
-              <>
-                {title(panel === "voice" ? "A voice note" : "Through my eyes")}
-                {copy("For " + m!.title + " · " + b!.title)}
-                <Capture voice={panel === "voice"} p={p} save={keep} />
-              </>
-            ) : panel === "attach" ? (
-              <>
-                {title("Add to " + m!.title)}
-                {copy(
-                  "Only the items you choose are copied here. Your picker may download cloud files. Video and audio files may include metadata.",
-                )}
-                {busy ? (
-                  copy("Saving on this device…")
-                ) : (
-                  <>
-                    <Button
-                      label="Photos & videos"
-                      primary
-                      action={() => pick(false)}
-                    />
-                    <Button
-                      label="Camera · photo or video"
-                      action={() => show("camera")}
-                    />
-                    <Button
-                      label="Record a voice note"
-                      action={() => show("voice")}
-                    />
-                    <Button
-                      label="Files · photos, videos or music"
-                      action={() => pick(true)}
-                    />
-                    <View style={row}>
-                      <Button
-                        label="Write a note"
-                        action={() => form("note")}
-                      />
-                      <Button
-                        label="Write a letter"
-                        action={() => form("letter")}
-                      />
-                    </View>
-                    {song}
-                    {copy(
-                      "Paste a Spotify, YouTube Music or other HTTPS link. Downloaded songs must be accessible audio files.",
-                    )}
-                  </>
-                )}
-              </>
-            ) : panel === "settings" ? (
-              <>
-                {title("Sound & light")}
-                <Landscape dark={dark} still={still} />
-                <View style={row}>
-                  {(["system", "light", "dark"] as const).map((theme) => (
-                    <Button
-                      key={theme}
-                      label={
-                        theme === "system"
-                          ? "System"
-                          : theme === "light"
-                            ? "Day"
-                            : "Night"
-                      }
-                      primary={theme === settings.theme}
-                      action={() => update({ theme })}
-                    />
-                  ))}
-                </View>
-                {(["still", "muted", "river", "taps"] as const).map((k, i) => {
-                  const label = [
-                    "Still scene",
-                    "Mute all",
-                    "River ambience",
-                    "Water drops",
-                  ][i];
-                  return (
-                    <View key={k} style={row}>
-                      {copy(label)}
-                      <Switch
-                        accessibilityLabel={label}
-                        trackColor={{ false: p.soft, true: p.accent }}
-                        thumbColor={p.paper}
-                        value={settings[k]}
-                        onValueChange={(v) => update({ [k]: v })}
-                      />
-                    </View>
-                  );
-                })}
-                {(["master", "effects", "ambience"] as const).map((k) => (
-                  <View key={k}>
-                    {copy(k + " · " + settings[k])}
-                    <Slider
-                      style={{ height: 48 }}
-                      accessibilityLabel={k}
-                      minimumTrackTintColor={p.accent}
-                      maximumTrackTintColor={p.soft}
-                      thumbTintColor={p.accent}
-                      maximumValue={100}
-                      step={1}
-                      value={settings[k]}
-                      onSlidingComplete={(v) => update({ [k]: v })}
-                    />
-                  </View>
-                ))}
-                {copy(
-                  "Read replies aloud with an installed offline system voice. Your device’s speech service receives the text only when you ask.",
-                )}
-                {!settings.muted && settings.master > 0 && (
-                  <Button
-                    label={
-                      previewVoice.active === 0
-                        ? "Stop voice preview"
-                        : "Preview spoken replies"
-                    }
-                    action={() => {
-                      quiet();
-                      void previewVoice.read(
-                        0,
-                        "What sound would you keep from that afternoon?",
-                        "memory",
-                        "Tender",
-                      );
-                    }}
-                  />
-                )}
-                {!!previewVoice.notice && copy(previewVoice.notice)}
-                <Button
-                  label={
-                    settings.muted
-                      ? "Unmute & preview"
-                      : playing
-                        ? "Stop river"
-                        : "Preview sound"
-                  }
-                  primary
-                  action={() => {
-                    previewVoice.stop();
-                    if (playing) {
-                      play(false);
-                      return;
-                    }
-                    update({ muted: false });
-                    play(settings.river);
-                    tap.volume = volume(
-                      { ...settings, muted: false },
-                      "effects",
-                    );
-                    if (tap.volume) {
-                      tap.seekTo(0).then(() => tap.play());
-                    }
-                  }}
-                />
-              </>
-            ) : panel === "link" ? (
-              <>
-                {title("Threads")}
-                {memories.length < 2 &&
-                  copy("Add another memory to this board to make a thread.")}
-                {memories
-                  .filter((n) => n.id !== mid)
-                  .map((n) => (
-                    <Button
-                      key={n.id}
-                      label={
-                        (adjacent(n.id) ? "Unlink " : "Connect to ") + n.title
-                      }
-                      action={() =>
-                        run(() => {
-                          store.connect(db, bid, mid, n.id, adjacent(n.id));
-                          show("");
-                          sound();
-                        })
-                      }
-                    />
-                  ))}
-              </>
-            ) : panel ? (
-              <>
-                {title(
-                  {
-                    letter: "A letter",
-                    note: "A few words",
-                    song: "A song",
-                    board: "New board",
-                    memory: "New memory",
-                  }[panel],
-                )}
-                <TextInput
-                  autoFocus
-                  multiline={panel === "note" || panel === "letter"}
-                  accessibilityLabel={
-                    panel === "letter"
-                      ? "Letter"
-                      : panel === "note"
-                        ? "Note"
-                        : "Title"
-                  }
-                  style={input}
-                  placeholderTextColor={p.soft}
-                  placeholder={
-                    panel === "letter"
-                      ? "Dear…"
-                      : panel === "note"
-                        ? "What stayed with you?"
-                        : "Title"
-                  }
-                  value={text}
-                  onChangeText={edit}
-                />
-                {panel === "song" && (
-                  <TextInput
-                    style={input}
-                    accessibilityLabel="Song URL"
-                    placeholderTextColor={p.soft}
-                    placeholder="https://"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    value={url}
-                    onChangeText={link}
-                  />
-                )}
-                <Button primary label="Save" action={save} />
-              </>
-            ) : image ? (
-              <>
-                {title(m!.title)}
-                {image.kind === "photo" ? (
-                  <Print
-                    full
-                    caption="Selected photograph"
-                    source={{ uri: photo(image.path!).uri }}
-                  />
-                ) : (
-                  <Playback
-                    p={p}
-                    part={image}
-                    volume={settings.muted ? 0 : settings.master / 100}
-                    unmute={() =>
-                      update({ muted: false, master: settings.master || 65 })
-                    }
-                  />
-                )}
-                {image.caption && copy(image.caption)}
-                <Button
-                  label={describe(image) || "Add time, place or caption"}
-                  action={() => metadata(image.id)}
-                />
-                {song}
-              </>
-            ) : m ? (
-              <>
-                {title(m.title)}
-                <Button
-                  label={describe(m) || "＋ Date & place"}
-                  action={() => metadata(0)}
-                />
-                <View style={row}>
-                  <Button
-                    primary
-                    label="＋ Add"
-                    action={() => {
-                      quiet();
-                      show("attach");
-                    }}
-                  />
-                  <Button label="Threads" action={() => show("link")} />
-                  <Button
-                    label="✦ Firefly"
-                    action={() => {
-                      talk({ kind: "memory", name: m.title, memories: [m.id] });
-                    }}
-                  />
-                </View>
-                {m.song && song}
-                <SamplePhoto kind={m.illustration} />
-                {parts.map((part, i) => (
-                  <View key={part.id}>
-                    {part.path ? (
-                      <Button
-                        label={"Open " + part.kind + " " + part.id}
-                        action={() => {
-                          quiet();
-                          print(part.id);
-                        }}
-                      >
-                        {part.kind === "photo" ? (
-                          <Print source={{ uri: photo(part.path).uri }} />
-                        ) : (
-                          <View
-                            style={{
-                              ...row,
-                              width: "100%",
-                              paddingVertical: 10,
-                              borderBottomColor: p.soft,
-                              borderBottomWidth: 1,
-                            }}
-                          >
-                            {part.kind === "audio" ? (
-                              <Record />
-                            ) : (
-                              <Text style={{ color: p.ink, fontSize: 24 }}>
-                                ▶
-                              </Text>
-                            )}
-                            <Text
-                              style={{
-                                color: p.ink,
-                                fontFamily: font,
-                                fontSize: 20,
-                                flex: 1,
-                                paddingLeft: 16,
-                              }}
-                            >
-                              {part.caption ||
-                                (
-                                  {
-                                    video: "Video",
-                                    voice: "Voice note",
-                                    audio: "Local song",
-                                  } as Record<string, string>
-                                )[part.kind]}
-                            </Text>
-                          </View>
-                        )}
-                      </Button>
-                    ) : part.kind === "letter" ? (
-                      <Stationery loaded={fonts} body={part.body || ""} />
-                    ) : (
-                      <Text
-                        selectable
-                        style={{ fontFamily: font, color: p.ink, fontSize: 23 }}
-                      >
-                        {part.body}
-                      </Text>
-                    )}
-                    {describe(part) ? copy(describe(part)) : null}
-                    {arranging && (
-                      <View style={row}>
-                        <Button
-                          label="Details"
-                          action={() => metadata(part.id)}
-                        />
-                        <Button
-                          label="Remove"
-                          action={() =>
-                            Alert.alert(
-                              "Remove this " + part.kind + "?",
-                              "This permanently removes its Storyview copy and any attached link. Your original stays in its library.",
-                              [
-                                { text: "Cancel" },
-                                {
-                                  text: "Remove",
-                                  style: "destructive",
-                                  onPress: () =>
-                                    run(() => {
-                                      remember(null);
-                                      store.removePart(db, files, part.id);
-                                    }),
-                                },
-                              ],
-                            )
-                          }
-                        />
-                      </View>
-                    )}
-                    {arranging && (
-                      <View style={row}>
-                        {!part.path && (
-                          <Button
-                            label={
-                              part.kind === "letter"
-                                ? "Edit letter"
-                                : "Edit note"
-                            }
-                            action={() =>
-                              form(
-                                part.kind === "letter" ? "letter" : "note",
-                                part,
-                              )
-                            }
-                          />
-                        )}
-                        {[-1, 1].map((delta) => {
-                          const neighbor = parts[i + delta];
-                          return (
-                            neighbor && (
-                              <Button
-                                key={delta}
-                                label={delta < 0 ? "Move up" : "Move down"}
-                                action={() =>
-                                  run(() => {
-                                    store.swap(db, part, neighbor);
-                                    remember({
-                                      memory: mid,
-                                      apply: () =>
-                                        store.swap(
-                                          db,
-                                          {
-                                            ...part,
-                                            position: neighbor.position,
-                                          },
-                                          {
-                                            ...neighbor,
-                                            position: part.position,
-                                          },
-                                        ),
-                                    });
-                                  })
-                                }
-                              />
-                            )
-                          );
-                        })}
-                      </View>
-                    )}
-                  </View>
-                ))}
-                {undo?.memory === mid && (
-                  <Button
-                    label="Undo last edit or move"
-                    action={() =>
-                      run(() => {
-                        undo.apply();
-                        remember(null);
-                      })
-                    }
-                  />
-                )}
-                {parts.length > 0 && (
-                  <Button
-                    label={arranging ? "Done arranging" : "Edit & arrange"}
-                    action={() => arrange(!arranging)}
-                  />
-                )}
-                {memories
-                  .filter((n) => adjacent(n.id))
-                  .map((n) => (
-                    <Button
-                      key={n.id}
-                      label={"↝ " + n.title}
-                      action={() => {
-                        arrange(false);
-                        memory(n.id);
-                      }}
-                    />
-                  ))}
-              </>
-            ) : b ? (
-              <>
-                {title(b.title)}
-                {song}
-                {memories.map((n, i) => {
-                  const cover = db.getFirstSync<store.Part>(
-                    "SELECT * FROM parts WHERE memory=? AND (kind='photo' OR path IS NULL) ORDER BY path IS NULL,position LIMIT 1",
-                    n.id,
-                  );
-                  const connected = edges.filter((e) => e.a === n.id);
-                  return (
-                    <View key={n.id}>
-                      <Button
-                        label={n.title}
-                        action={() => {
-                          arrange(false);
-                          memory(n.id);
-                        }}
-                      >
-                        <Stack
-                          loaded={fonts}
-                          item={n}
-                          reverse={!!(i % 2)}
-                          cover={cover}
-                          record={!!cover?.song || !!n.song}
-                        />
-                      </Button>
-                      {connected.map((e) => (
-                        <Button
-                          key={e.b}
-                          action={() => memory(e.b)}
-                          label={
-                            "Connected to " +
-                            memories.find((v) => v.id === e.b)?.title
-                          }
-                        >
-                          <View style={row}>
-                            <Svg width={75} height={52}>
-                              <Path
-                                d="M12 4C12 36 60 12 60 48"
-                                stroke={p.soft}
-                                fill="none"
-                              />
-                              <Circle cx={12} cy={4} r={4} fill="#F7B958" />
-                              <Circle cx={60} cy={48} r={4} fill="#F7B958" />
-                            </Svg>
-                            {copy(memories.find((v) => v.id === e.b)!.title)}
-                          </View>
-                        </Button>
-                      ))}
-                    </View>
-                  );
-                })}
-                <Button
-                  primary
-                  label="＋ Add memory"
-                  action={() => form("memory")}
-                />
-              </>
-            ) : (
-              <>
-                {title("My boards")}
-                <Landscape dark={dark} still={still} />
-                {boards.map((n) => (
-                  <Button key={n.id} label={n.title} action={() => board(n.id)}>
-                    <BoardCover
-                      title={n.title}
-                      source={preview(n.cover, n.illustration)}
-                      ink={p.ink}
-                      font={font}
-                    />
-                  </Button>
-                ))}
-                <Button
-                  primary
-                  label="＋ New board"
-                  action={() => form("board")}
-                />
-                <Button
-                  label="Copy sample · By the river"
-                  action={() => run(() => board(store.demoCopy(db)))}
-                >
-                  <BoardCover
-                    title="Copy sample · By the river"
-                    source={sampleCover}
-                    ink={p.ink}
-                    font={font}
-                  />
-                </Button>
-                <View style={row}>
-                  <Button label="Places" action={() => show("places")} />
-                  <Button label="Songs" action={() => show("records")} />
-                </View>
-                <Button label="On-device AI" action={() => show("models")} />
-                <Button
-                  label="Backup & restore"
-                  action={() => {
-                    quiet();
-                    show("backup");
-                  }}
-                />
-                {copy(
-                  "Saved on this device. Without a backup, uninstalling or losing your device can erase your memories.",
-                )}
-              </>
-            )}
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+      </NavContext.Provider>
     </Theme.Provider>
+  );
+}
+function Backup({ db }: { db: Base }) {
+  const { p } = React.useContext(Theme);
+  const nav = React.useContext(NavContext);
+  const [busy, set] = useState(false);
+  return (
+    <BackupPanel
+      db={db}
+      p={p}
+      busy={busy}
+      working={(on) => {
+        set(on);
+        nav.busy(on);
+        if (!on) nav.refresh();
+      }}
+    />
   );
 }
 export default function App() {
@@ -1217,20 +455,30 @@ export default function App() {
       return null;
     }
   });
-  return (
-    <SafeAreaProvider>
-      {db ? (
+  if (db)
+    return (
+      <SafeAreaProvider>
         <Library db={db} />
-      ) : (
-        <SafeAreaView
-          style={{ backgroundColor: "white", flex: 1, padding: 24 }}
-        >
-          <Text style={{ color: "black" }}>
-            Couldn’t open your boards. Check storage and restart. Keep the app
-            installed to protect your data.
-          </Text>
-        </SafeAreaView>
-      )}
-    </SafeAreaProvider>
+      </SafeAreaProvider>
+    );
+  return (
+    <View
+      onLayout={() => void SplashScreen.hideAsync().catch(() => {})}
+      style={{
+        flex: 1,
+        backgroundColor: "#FAF4E9",
+        padding: 32,
+        justifyContent: "center",
+        gap: 12,
+      }}
+    >
+      <Text style={{ color: "#18372C", fontSize: 24 }}>
+        Your boards didn’t open
+      </Text>
+      <Text style={{ color: "#536459", fontSize: 17, lineHeight: 26 }}>
+        They’re still on this phone. Free up some space and open Storyview
+        again. Please don’t remove the app, because that would erase them.
+      </Text>
+    </View>
   );
 }

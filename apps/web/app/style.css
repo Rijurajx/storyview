@@ -239,14 +239,14 @@ section p {
 .chapter0 h1 {
   font-size: 4.55vw;
 }
-.chapter3 section {
+.chapter4 section {
   width: 40%;
   top: 26%;
 }
-.chapter3 h1 {
+.chapter4 h1 {
   font-size: 4.05vw;
 }
-.chapter3 section a,
+.chapter4 section a,
 .listen {
   text-decoration: underline;
   text-underline-offset: 6px;
@@ -707,7 +707,7 @@ dialog select {
   }
   main section,
   main.chapter0 section,
-  main.chapter3 section {
+  main.chapter4 section {
     position: relative;
     top: auto;
     left: auto;
@@ -716,7 +716,7 @@ dialog select {
   }
   h1,
   .chapter0 h1,
-  .chapter3 h1 {
+  .chapter4 h1 {
     font-size: min(9vw, 60px);
   }
   .chapter0 h1 em br {
@@ -920,10 +920,148 @@ dialog select {
     top: 101px;
     height: 188px;
   }
-  .chapter2 aside {
+  .chapter3 aside {
     height: 172px;
   }
-  .chapter2 .card {
+  .chapter3 .card {
     margin-top: 66px;
+  }
+}
+
+.voices {
+  position: absolute;
+  left: 45%;
+  width: 45%;
+  top: 14%;
+  max-width: 660px;
+  color: #1c3327;
+  animation: arrive 0.55s ease-out;
+}
+.speakers {
+  display: flex;
+  justify-content: center;
+  gap: 2.4vw;
+  color: var(--ink);
+}
+.speakers button {
+  flex-direction: column;
+  gap: 6px;
+  font: 16px system-ui;
+  opacity: 0.8;
+}
+.speakers img {
+  width: clamp(64px, 6.4vw, 104px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 4px solid #fff6e3;
+  box-shadow: 0 6px 14px #2a180840;
+  transition:
+    box-shadow 0.4s,
+    scale 0.32s cubic-bezier(0.2, 1.7, 0.5, 1);
+}
+.speakers [aria-pressed="true"] {
+  opacity: 1;
+}
+.speakers [aria-pressed="true"] span {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.speakers [aria-pressed="true"] img {
+  scale: 1.1;
+  box-shadow:
+    0 0 0 3px #f7b958,
+    0 0 26px 6px #f7b95899;
+}
+.voices article {
+  background: url(/river/paper.png) center/100% 100% no-repeat;
+  padding: 34px 8% 26px;
+  margin-top: 18px;
+  min-height: 390px;
+  filter: drop-shadow(0 10px 9px #22150838);
+}
+.voices h2 {
+  font: 30px Lora;
+}
+.voices .kept {
+  font:
+    24px/1.25 Hand,
+    cursive;
+  margin: 6px 0 14px;
+}
+.voices .kept b {
+  font: 14px system-ui;
+}
+.voices ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.voices li {
+  font: italic 20px/1.4 Lora;
+  max-width: 88%;
+  padding: 10px 16px;
+  border-radius: 20px 20px 20px 5px;
+  background: #fff4de;
+  animation: arrive 0.45s cubic-bezier(0.2, 1.4, 0.5, 1);
+}
+.voices li.you {
+  justify-self: end;
+  font: 17px/1.45 system-ui;
+  border-radius: 20px 20px 5px 20px;
+  background: #d3ddcd;
+}
+.voices li.now {
+  box-shadow: 0 0 0 2px #c48835;
+}
+.hush {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+  margin-top: 12px;
+  font: 16px system-ui;
+}
+.controls button {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.controls input {
+  width: 22px;
+  min-width: 22px;
+}
+.voices small {
+  display: block;
+  font: 15px/1.5 system-ui;
+  padding: 10px 14px;
+  margin-top: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 14px;
+}
+@media (max-width: 900px), (max-aspect-ratio: 6/5) {
+  .voices {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 88%;
+    margin: 40px auto 0;
+  }
+  .speakers {
+    gap: 22px;
   }
 }

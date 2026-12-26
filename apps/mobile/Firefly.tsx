@@ -1,7 +1,16 @@
 import { useReading } from "./useReading";
 import React, { useEffect, useState } from "react";
-import { Alert, AppState, Switch, Text, TextInput, View } from "react-native";
-import { Action, type Palette } from "./Details";
+import { AppState, Switch, Text, View } from "react-native";
+import {
+  Action,
+  Alert,
+  Drift,
+  Field,
+  Settle,
+  useLook,
+  type Palette,
+} from "./kit";
+import { Icon } from "./icons";
 import { Capture } from "./Capture";
 import { Models, model, ready, useJob } from "./LocalAI";
 import { transcribe } from "./understand";
@@ -13,6 +22,7 @@ import {
   saveMood,
   moods,
   groundedReply,
+  plainInvitation,
   related,
   type Subject,
   type Turn,
@@ -36,6 +46,7 @@ export function Firefly({
   p: Palette;
   reply: (mid: number, value: string) => void;
 }) {
+  const { fonts } = useLook();
   const speech = useReading(master, muted);
   const silent = muted || master <= 0;
   const [mid, select] = useState(
@@ -126,18 +137,10 @@ export function Firefly({
           stop: ["<|im_end|>", "<|im_start|>"],
         });
         job.check();
-        const answer = groundedReply(
-          result.text,
-          subject,
-          selected,
-          turns,
-          message,
-        );
-        if (!answer)
-          return Alert.alert(
-            "I couldn’t ground that reply in your words",
-            "Try choosing a detail or rephrasing your message. Your draft is still here.",
-          );
+        // If the reply can't be traced to their words, hand those words back.
+        const answer =
+          groundedReply(result.text, subject, selected, turns, message) ??
+          plainInvitation(subject, selected);
         if (!starter) keepWords(message.trim());
         remember([...turns, { user: message.trim(), reply: answer, starter }]);
         edit("");
@@ -155,21 +158,14 @@ export function Firefly({
     <Text style={{ fontSize: 16, color: p.soft, lineHeight: 24 }}>{s}</Text>
   );
   const input = (
-    <TextInput
-      accessibilityLabel="Your message"
+    <Field
+      label="Your message"
       value={draft}
       multiline
       maxLength={360}
       onChangeText={edit}
       placeholder={"Write to " + subject.name + "…"}
-      placeholderTextColor={p.soft}
-      style={{
-        color: p.ink,
-        fontSize: 19,
-        minHeight: 78,
-        borderBottomWidth: 1,
-        borderColor: p.soft,
-      }}
+      style={{ minHeight: 92 }}
     />
   );
   if (recording)
@@ -181,7 +177,6 @@ export function Firefly({
         <Capture
           voice
           dictation
-          p={p}
           save={async (media) => {
             let ok = false;
             await run(async (job) => {
@@ -209,6 +204,11 @@ export function Firefly({
   if (status)
     return (
       <>
+        <View style={{ alignItems: "center", paddingVertical: 40 }}>
+          <Drift distance={9}>
+            <Icon name="spark" size={54} color={p.glow} />
+          </Drift>
+        </View>
         {note(status)}
         {btn("Cancel", cancel)}
       </>
@@ -341,7 +341,7 @@ export function Firefly({
               {note(
                 "Listen with your device’s offline speech service. It receives the chosen reply only when you tap Listen.",
               )}
-              {btn(silent ? "Enable playback sound" : "Mute all", () => {
+              {btn(silent ? "Turn sound on" : "Mute all", () => {
                 speech.stop();
                 mute(!silent);
               })}
@@ -350,19 +350,54 @@ export function Firefly({
           )}
           {turns.map((t, i) => (
             <View key={i} style={{ gap: 9, paddingVertical: 10 }}>
-              {note(t.starter ? "A question for you" : "You · " + t.user)}
-              <Text
-                selectable
-                accessibilityLiveRegion="polite"
+              {t.starter ? (
+                note("A question for you")
+              ) : (
+                <View
+                  style={{
+                    alignSelf: "flex-end",
+                    maxWidth: "86%",
+                    backgroundColor: p.wash,
+                    borderRadius: 24,
+                    borderBottomRightRadius: 8,
+                    paddingHorizontal: 18,
+                    paddingVertical: 12,
+                  }}
+                >
+                  <Text
+                    accessibilityLabel={"You: " + t.user}
+                    style={{ color: p.ink, fontSize: 17, lineHeight: 25 }}
+                  >
+                    {t.user}
+                  </Text>
+                </View>
+              )}
+              <Settle
                 style={{
-                  color: p.ink,
-                  fontSize: 21,
-                  lineHeight: 31,
-                  fontStyle: "italic",
+                  backgroundColor: p.card,
+                  borderColor: p.line,
+                  borderWidth: 1,
+                  borderRadius: 26,
+                  borderTopLeftRadius: 8,
+                  padding: 20,
                 }}
               >
-                {subject.name + "\n" + t.reply}
-              </Text>
+                <Text style={{ color: p.soft, fontSize: 14 }}>
+                  {subject.name + ", imagined"}
+                </Text>
+                <Text
+                  selectable
+                  accessibilityLiveRegion="polite"
+                  style={{
+                    color: p.ink,
+                    fontSize: 21,
+                    lineHeight: 31,
+                    fontFamily: fonts ? "Italic" : undefined,
+                  }}
+                >
+                  {t.reply}
+                </Text>
+              </Settle>
               {!silent &&
                 btn(
                   speech.active === i

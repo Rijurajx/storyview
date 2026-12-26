@@ -1,7 +1,14 @@
 import React, { useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
-import { Action, type Palette } from "./Details";
-import { endpoint, newCode, operate, type Operation } from "./backup";
+import { Text, TextInput, View } from "react-native";
+import { Action, Alert, type Palette } from "./kit";
+import {
+  endpoint,
+  explain,
+  newCode,
+  operate,
+  unreadable,
+  type Operation,
+} from "./backup";
 import type { DB } from "./store";
 export function BackupPanel({
   db,
@@ -20,19 +27,35 @@ export function BackupPanel({
   const info = (text: string) => (
     <Text style={{ fontSize: 16, lineHeight: 24, color: p.soft }}>{text}</Text>
   );
-  const run = async (op: Operation) => {
+  const run = async (op: Operation, checked = false) => {
     if (busy) return;
     const key = code.replace(/\s/g, "").toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(key))
       return show("Generate a recovery code or enter the one you saved.");
+    if (!checked && ["export", "create", "update"].includes(op)) {
+      const lost = unreadable(db);
+      if (lost.length)
+        return Alert.alert(
+          lost.length === 1
+            ? "One file can’t be found"
+            : lost.length + " files can’t be found",
+          [...new Set(lost.map((x) => x.kind + " in " + x.title))]
+            .slice(0, 5)
+            .join("\n") +
+            (lost.length > 5 ? "\nand more" : "") +
+            "\n\nEverything else can still be saved. The backup keeps their captions, dates and places as notes.",
+          [
+            { text: "Save everything else", onPress: () => run(op, true) },
+            { text: "Cancel", style: "cancel" },
+          ],
+        );
+    }
     working(true);
-    show("Working…");
+    show("Working… Keep Storyview open.");
     try {
       show(await operate(db, op, key));
-    } catch {
-      show(
-        "Couldn’t finish. Check your recovery code, file, storage or service. Keep your original copy.",
-      );
+    } catch (error) {
+      show(explain(error));
     } finally {
       working(false);
     }
@@ -56,7 +79,7 @@ export function BackupPanel({
   return (
     <>
       {info(
-        "Backups are manual. Each copy includes every board, note, letter, media file, song link and saved location. It excludes settings, Firefly and its access choices.",
+        "Backups are manual. Each copy includes every board, note, letter, media file, song link and saved location. It excludes settings, unfinished drafts, visit invitations and Firefly.",
       )}
       {info(
         "Your recovery code unlocks your copies. Anyone with it can read them. Store it separately in a password manager. There is no reset.",

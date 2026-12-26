@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from "react";
 import {
   Animated,
+  Easing,
   Image,
   type ViewProps,
   StyleSheet,
@@ -8,8 +9,9 @@ import {
   View,
   type ImageSourcePropType,
 } from "react-native";
-import type { Memory, Part } from "./store";
+import type { Memory } from "./store";
 import { photo } from "./library";
+import { Bubble, useLook } from "./kit";
 const art = {
   day: require("./assets/river/day.jpg"),
   night: require("./assets/river/night.jpg"),
@@ -38,7 +40,8 @@ function Paper({ style, children }: ViewProps) {
     </View>
   );
 }
-export function Landscape({ dark, still }: { dark: boolean; still: boolean }) {
+export function Landscape({ children }: { children?: React.ReactNode }) {
+  const { dark, still } = useLook();
   const fade = useRef(new Animated.Value(Number(dark))).current;
   useEffect(() => {
     const anim = Animated.timing(fade, {
@@ -50,17 +53,20 @@ export function Landscape({ dark, still }: { dark: boolean; still: boolean }) {
     return () => anim.stop();
   }, [dark, still, fade]);
   return (
-    <View
-      style={{ aspectRatio: 2.52, overflow: "hidden", marginHorizontal: -22 }}
-      accessible
-      accessibilityLabel={dark ? "Moonlit Hooghly" : "Sunrise on the Hooghly"}
-    >
+    <View style={{ aspectRatio: 1.72, overflow: "hidden", borderRadius: 30 }}>
+      <View
+        style={StyleSheet.absoluteFill}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={dark ? "Moonlit river" : "Sunrise on the river"}
+      />
       <Image style={styles.river} source={art.day} resizeMode="stretch" />
       <Animated.Image
         style={[styles.river, { opacity: fade }]}
         source={art.night}
         resizeMode="stretch"
       />
+      {children}
     </View>
   );
 }
@@ -92,6 +98,7 @@ export function Print({
         accessible={!!caption}
         accessibilityLabel={caption}
         source={source}
+        resizeMethod="resize"
         resizeMode={full ? "contain" : "cover"}
         style={{ width: "100%", height: full ? 354 : 218 }}
       />
@@ -111,13 +118,8 @@ export function SamplePhoto({ kind }: { kind: Memory["illustration"] }) {
     />
   ) : null;
 }
-export function Stationery({
-  body,
-  loaded,
-}: {
-  body: string;
-  loaded: boolean;
-}) {
+export function Stationery({ body }: { body: string }) {
+  const { fonts: loaded } = useLook();
   return (
     <Paper style={{ padding: 24, paddingTop: 32, minHeight: 136, ...raised }}>
       <Text
@@ -133,98 +135,247 @@ export function Stationery({
     </Paper>
   );
 }
-export function Stack({
+// One memory as a small stack of paper, sized to its place on the table.
+export function Cutting({
   item,
   cover,
-  reverse,
-  loaded,
+  words,
+  width: w,
+  tilt = 0,
   record,
 }: {
-  item: Memory;
-  cover?: Part | null;
-  reverse: boolean;
-  loaded: boolean;
-  record: boolean;
+  item: Pick<Memory, "title" | "illustration" | "feeling">;
+  cover?: string | null;
+  words?: string | null;
+  width: number;
+  tilt?: number;
+  record?: boolean;
 }) {
-  const image = cover?.path
-    ? { uri: photo(cover.path).uri }
-    : item.illustration
-      ? art[item.illustration]
-      : null;
+  const { fonts } = useLook();
+  const image = preview(cover, item.illustration);
+  const pad = w * 0.055;
   return (
-    <View style={styles.stack}>
+    <View style={{ width: w, alignItems: "center" }}>
       <Image
         source={item.illustration ? art.envelope : art.paper}
+        resizeMode="stretch"
         style={{
           position: "absolute",
-          width: "90%",
-          height: "86%",
-          transform: [{ rotate: reverse ? "-5deg" : "6deg" }],
+          width: w * 0.86,
+          height: w * 0.72,
+          top: w * 0.04,
+          left: w * 0.1,
+          transform: [{ rotate: tilt * -1.6 + 3 + "deg" }],
         }}
-        resizeMode="stretch"
       />
-      {(record || !!item.illustration) && (
-        <Image style={styles.record} source={art.vinyl} />
+      {record && (
+        <Image
+          source={art.vinyl}
+          style={{
+            position: "absolute",
+            width: w * 0.46,
+            height: w * 0.46,
+            right: -w * 0.03,
+            top: w * 0.14,
+          }}
+        />
       )}
       <Paper
-        style={[
-          styles.mount,
-          { transform: [{ rotate: reverse ? "3deg" : "-4deg" }] },
-        ]}
+        style={{
+          width: w * 0.88,
+          marginRight: w * 0.06,
+          padding: pad,
+          transform: [{ rotate: tilt + "deg" }],
+          ...raised,
+        }}
       >
         {image ? (
-          <View style={styles.picture}>
-            <Image
-              source={image}
-              style={
-                !cover?.path && item.illustration === "boat"
-                  ? { width: "100%", height: 210, top: -57 }
-                  : { width: "100%", height: 144 }
-              }
-              resizeMode="cover"
-            />
-          </View>
+          <Image
+            source={image}
+            resizeMethod="resize"
+            resizeMode="cover"
+            style={{ width: "100%", height: w * 0.58 }}
+          />
         ) : (
-          <Text
-            numberOfLines={3}
+          <View
             style={{
-              color: "#294131",
-              fontFamily: loaded ? "Italic" : undefined,
-              fontSize: 19,
-              padding: 15,
+              height: w * 0.58,
+              padding: w * 0.04,
+              justifyContent: "center",
             }}
           >
-            {cover?.body || item.title}
-          </Text>
+            <Text
+              maxFontSizeMultiplier={1.4}
+              numberOfLines={4}
+              style={{
+                color: "#294131",
+                fontFamily: fonts ? "Italic" : undefined,
+                fontSize: Math.max(14, w * 0.078),
+                textAlign: "center",
+              }}
+            >
+              {words || "Still empty"}
+            </Text>
+          </View>
         )}
-        <Image style={styles.tape} resizeMode="stretch" source={art.tape} />
-      </Paper>
-      <Paper style={styles.tag}>
-        <Text
+        <Image
+          source={art.tape}
+          resizeMode="stretch"
           style={{
-            fontFamily: loaded ? "Hand" : undefined,
-            fontSize: 24,
-            color: "#18372c",
-            textAlign: "center",
+            position: "absolute",
+            alignSelf: "center",
+            top: -w * 0.03,
+            width: w * 0.3,
+            height: w * 0.09,
+            transform: [{ rotate: "-4deg" }],
+          }}
+        />
+      </Paper>
+      {!!item.title && (
+        <Paper
+          style={{
+            marginTop: -w * 0.09,
+            maxWidth: w,
+            paddingHorizontal: w * 0.08,
+            paddingVertical: w * 0.018,
+            transform: [{ rotate: -tilt * 0.7 + "deg" }],
+            ...raised,
           }}
         >
-          {item.title}
-        </Text>
-      </Paper>
+          <Text
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.4}
+            style={{
+              fontFamily: fonts ? "Hand" : undefined,
+              fontSize: Math.min(26, Math.max(17, w * 0.105)),
+              color: "#18372c",
+              textAlign: "center",
+            }}
+          >
+            {item.title}
+          </Text>
+        </Paper>
+      )}
     </View>
+  );
+}
+// Lights over the river. Each one opens a memory that is really there.
+export function Lights({
+  items,
+  active,
+  open,
+}: {
+  items: { id: number; title: string }[];
+  active: boolean;
+  open: (id: number) => void;
+}) {
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[StyleSheet.absoluteFill, { left: 0, right: 0 }]}
+    >
+      {items.map((m, i) => (
+        <Light
+          key={m.id}
+          order={i}
+          active={active}
+          title={m.title}
+          press={() => open(m.id)}
+          style={{
+            position: "absolute",
+            left: `${6 + (i * 78) / Math.max(1, items.length - 1 || 1)}%`,
+            top: `${[46, 14, 58, 26, 50, 10][i % 6]}%`,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+function Light({
+  order,
+  active,
+  title,
+  press,
+  style,
+}: {
+  order: number;
+  active: boolean;
+  title: string;
+  press: () => void;
+  style: ViewProps["style"];
+}) {
+  const { still } = useLook();
+  const t = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    if (still || !active) return;
+    const loop = Animated.loop(
+      Animated.sequence(
+        [1, 0, 0.5].map((toValue) =>
+          Animated.timing(t, {
+            toValue,
+            duration: 2100 + order * 370,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+        ),
+      ),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [still, active]);
+  return (
+    <Bubble
+      kind="bare"
+      label={"Open " + title}
+      press={press}
+      style={style}
+      inner={{
+        width: 48,
+        height: 48,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Animated.View
+        style={{
+          width: 9,
+          height: 9,
+          borderRadius: 5,
+          backgroundColor: "#FFF3C4",
+          boxShadow: "0 0 5px 2px #FFC259, 0 0 18px 7px #F7AC4FAA",
+          opacity: t.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.55, 1],
+          }),
+          transform: [
+            {
+              translateX: t.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-5, 6],
+              }),
+            },
+            {
+              translateY: t.interpolate({
+                inputRange: [0, 1],
+                outputRange: [5, -7],
+              }),
+            },
+          ],
+        }}
+      />
+    </Bubble>
   );
 }
 export function BoardCover({
   source,
   title,
-  ink,
-  font,
+  detail,
 }: {
   source?: ImageSourcePropType;
   title: string;
-  ink: string;
-  font?: string;
+  detail?: string;
 }) {
+  const { p, fonts } = useLook();
   return (
     <View
       style={{
@@ -258,9 +409,20 @@ export function BoardCover({
           }}
         />
       </Paper>
-      <Text style={{ flex: 1, color: ink, fontFamily: font, fontSize: 24 }}>
-        {title} ›
-      </Text>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text
+          style={{
+            color: p.ink,
+            fontFamily: fonts ? "Italic" : undefined,
+            fontSize: 24,
+          }}
+        >
+          {title}
+        </Text>
+        {!!detail && (
+          <Text style={{ color: p.soft, fontSize: 14.5 }}>{detail}</Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -278,22 +440,6 @@ export const sampleCover = art.bench;
 const styles = StyleSheet.create({
   river: { position: "absolute", bottom: 0, width: "100%", height: "105%" },
   frame: { padding: 16, marginVertical: 8, width: "100%", ...raised },
-  stack: {
-    alignItems: "center",
-    width: "100%",
-    maxWidth: 480,
-    marginVertical: 14,
-    justifyContent: "center",
-  },
-  mount: {
-    width: "80%",
-    marginRight: "12%",
-    padding: 13,
-    minHeight: 130,
-    justifyContent: "center",
-    ...raised,
-  },
-  picture: { width: "100%", height: 144, overflow: "hidden" },
   tape: {
     position: "absolute",
     width: "33%",
@@ -302,14 +448,5 @@ const styles = StyleSheet.create({
     top: -7,
     opacity: 0.9,
     transform: [{ rotate: "-4deg" }],
-  },
-  record: { position: "absolute", width: 145, height: 145, right: 0 },
-  tag: {
-    paddingHorizontal: 23,
-    paddingVertical: 5,
-    marginTop: -20,
-    transform: [{ rotate: "-3deg" }],
-    maxWidth: "94%",
-    ...raised,
   },
 });

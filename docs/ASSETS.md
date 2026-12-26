@@ -29,3 +29,9 @@ Optional model, never bundled. [Qwen2.5 0.5B Instruct](https://huggingface.co/Qw
 
 ### Additional local models · 26 December 2026
 [SmolVLM 256M Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct) by Hugging Face, [ggml-org Q8_0 weights and projection](https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/tree/b9e4379657e1450d04d02eec8e345667265b0a00) and [Whisper tiny multilingual](https://github.com/openai/whisper) by OpenAI, [ggerganov Q8_0](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1). Exact sizes and SHA-256 in LocalAI.tsx, now also the source of the Firefly pin. Downloads only. Check upstream licences, notices and commercial distribution requirements for models and native runtimes before release. No new music. QA speech uses a synthetic sentence and fictional local visuals.
+
+### Icon, splash and new packages · 26 December 2026 · Claude
+
+apps/mobile/assets/brand holds the icon, adaptive layers, monochrome icon, notification icon and both splash images. All are original geometry drawn by make.mjs in that folder. No third-party artwork. icons.tsx is also original line work. The Voices chapter reuses the river artwork already listed and contains written fiction only.
+
+Added expo-notifications 58.1.12, expo-task-manager 58.0.17, expo-splash-screen 58.0.16 and expo-haptics 58.0.8, all MIT. expo-notifications brings Google's messaging library on Android. No Firebase project is configured and the app requests no push token.

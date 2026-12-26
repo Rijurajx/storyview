@@ -67,3 +67,30 @@ Codex ran npm run check, npm test (13 passed), Android ARM64 assembleRelease and
 ### Android package verification · 26 December 2026
 
 The 0.1.0 development APK is 165974881 bytes. Android SDK build-tools 37.0.0 apksigner verified the v2 signature with one Android Debug signer. aapt reported local.storyview.dev, version code 1, arm64-v8a, minimum API 24 and target API 36. The copied artifact matched the build output SHA-256 in README. npm run check and npm test passed again with 13 tests. This verifies packaging and the existing test suite. The physical device checks above are still open.
+
+### Compressed Android package · 26 December 2026
+
+Built with the README ARM64 command and the additional Gradle flag `-Pexpo.useLegacyPackaging=true`. The 76,880,377-byte APK passed signature verification with the same debug certificate. Fresh Android API 34 ARM64 emulator with Wi-Fi and cellular off. Installed by adb, cold launched and opened Copy sample · By the river. Physical phone and Drive installation remain unverified. The screenshot of the stalled transfer showed a progress bar without an installer error.
+
+## Scrapbook, navigation and Voices · 26 December 2026 · Claude
+
+Automated: npm run check, npm test (26 passed), node services/check-vault.mjs, npm run build, npm run browser at 1440, 390, 820 and 320, Android ARM64 assembleRelease and iOS JS export all passed. New Node tests cover v4 → v5, exact undo, table layout, partial dates, drafts, visit rules, missing media, the multilingual reply check and the page stacks.
+
+Android 14 AOSP emulator, airplane mode, synthetic content, mostly with system animations off so labels could be inspected:
+
+- Splash, arrival and welcome, day and [home](evidence/scrapbook-home.png), [night](evidence/scrapbook-night.png). Text at 160% on Boards, a board, a memory and the ＋ sheet.
+- [Dragging](evidence/scrapbook-drag.png) with a following thread, and the [button equivalents](evidence/scrapbook-arrange.png). [Feelings](evidence/scrapbook-feeling.png), seasons and [partial dates](evidence/scrapbook-when.png). [Then & now](evidence/scrapbook-thennow.png) and the single-season empty state.
+- Typed words, left the page, force-stopped the app, resumed and kept them. Unsaved date details asked before leaving.
+- Deleted a memory and [undid it](evidence/scrapbook-undo.png), thread included. Deleted a restored board.
+- Two photos from the system picker, then the [media pager](evidence/scrapbook-media.png).
+- [Interrupted recording](evidence/scrapbook-interrupted.png): left mid-recording, returned, kept three seconds.
+- Removed one stored photo by hand. Backup [named the gap](evidence/scrapbook-missing.png), saved the rest and restored a separate board.
+- [Manual visit page](evidence/scrapbook-visit.png).
+
+Android 14 with Google Play services, read-only image, simulated position: [the explanation](evidence/scrapbook-invite.png), then invitations turned on and the region was listed by the system location service.
+
+Defects found and fixed in this pass: pages covered the tab bar. A held finger with slight jitter counted as a move and hid the arranging buttons. Expo paused the recorder before the background event, so an interrupted recording kept running on return. Finishing a held recording stacked the same memory twice. Offline position requests could wait forever. Switch thumbs vanished at night.
+
+Web: [Voices](evidence/web-voices.jpg) and [narrow](evidence/web-voices-narrow.jpg). Read aloud was not heard, because the test browser stays muted.
+
+Not tested: a real arrival, departure and delivered notification. The permission prompts themselves (granted by adb). A physical phone, frame rate, haptics and audible sound. TalkBack and VoiceOver. Native iOS. Firefly with its model after the reply check changed. Rename, tidy, song links and adding a new board on the device, beyond shared code paths. Upgrading an existing v4 install on a device.

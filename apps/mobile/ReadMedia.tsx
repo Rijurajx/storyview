@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AppState, Text, TextInput, View } from "react-native";
-import { Action, type Palette } from "./Details";
+import { Action, type Palette } from "./kit";
 import { Models, ready, useJob } from "./LocalAI";
 import { transcribe, describeMedia } from "./understand";
 import { photo } from "./library";

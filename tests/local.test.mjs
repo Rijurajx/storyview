@@ -105,7 +105,7 @@ test("migrate existing v1 without losing songs, edit and reorder", () => {
   s.revise(db, second.id, second.body);
   assert.deepEqual(parts(), [first, second]);
   assert.equal(db.getAllSync("SELECT song FROM boards")[0].song, "River");
-  assert.equal(db.getAllSync("PRAGMA user_version")[0].user_version, 4);
+  assert.equal(db.getAllSync("PRAGMA user_version")[0].user_version, 5);
   db.close();
 });
 

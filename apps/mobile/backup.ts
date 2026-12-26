@@ -15,6 +15,8 @@ import {
   unpack,
   restoreCopies,
   accountToken,
+  ArchiveError,
+  missingMedia,
   type Crypt,
 } from "./archive";
 import { photo } from "./library";
@@ -80,14 +82,30 @@ async function remote(code: string, method: string, file: File) {
     }
   }
 }
+function asset(path: string) {
+  const f = photo(path);
+  return f.exists
+    ? { size: f.size, open: () => f.open(FileMode.ReadOnly) }
+    : null;
+}
+export const unreadable = (db: DB) => missingMedia(db, asset);
+export function explain(error: unknown) {
+  if (error instanceof ArchiveError)
+    return {
+      code: "This recovery code doesn’t open that file. Check the code, or the file it belongs to.",
+      format: "That isn’t a Storyview backup file.",
+      damaged:
+        "This file is incomplete or damaged. Try another copy. Nothing here has changed.",
+    }[error.reason];
+  if (Paths.availableDiskSpace < 60000000)
+    return "There isn’t enough free space on this device. Nothing here has changed.";
+  return "Couldn’t finish. Check your file, folder or service. Your boards here are unchanged.";
+}
 async function seal(db: DB, code: string, file: File) {
   file.create();
   const writer = file.open();
   try {
-    await pack(db, code, getRandomBytes(16), crypt, writer, (path) => {
-      const f = photo(path);
-      return { size: f.size, open: () => f.open(FileMode.ReadOnly) };
-    });
+    await pack(db, code, getRandomBytes(16), crypt, writer, asset);
   } finally {
     writer.close();
   }
@@ -135,7 +153,7 @@ export async function operate(db: DB, operation: Operation, code: string) {
       const selected = new File(result.assets[0].uri);
       try {
         return (
-          "Boards restored as new copies · " +
+          "Restored. New copies on your shelf: " +
           (await recover(db, code, selected))
         );
       } finally {
@@ -169,7 +187,7 @@ export async function operate(db: DB, operation: Operation, code: string) {
     if (operation === "recover") {
       await remote(code, "GET", file);
       return (
-        "Boards restored as new copies · " + (await recover(db, code, file))
+        "Restored. New copies on your shelf: " + (await recover(db, code, file))
       );
     }
     await seal(db, code, file);

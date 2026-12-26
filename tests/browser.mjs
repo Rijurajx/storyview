@@ -24,7 +24,8 @@ try {
     await delay(250);
   }
   browser = await chromium.launch({ channel: "chrome" });
-  for (const width of [1440, 390, 320, 820]) {
+  // Each width has its own browser context, so they can run together.
+  const visit = async (width) => {
     const page = await browser.newPage({
       viewport: { width, height: width === 1440 ? 900 : 844 },
       reducedMotion: "reduce",
@@ -102,7 +103,7 @@ try {
     );
     await button("Unmute").waitFor();
     await page.keyboard.press("Escape");
-    for (const chapter of ["Boards", "Letter", "Get app"]) {
+    for (const chapter of ["Boards", "Voices", "Letter", "Get app"]) {
       if (await page.locator(".menu").isVisible())
         await page.locator(".menu").click();
       await page.locator("nav").getByText(chapter).click();
@@ -119,6 +120,26 @@ try {
         await page.getByRole("heading", { name: "The last ferry" }).waitFor();
         await button("Close memory").click();
         await button("Night").click();
+      }
+      if (chapter === "Voices") {
+        await snap("voices");
+        assert.equal(await page.locator(".voices li").count(), 1);
+        await button("Let them talk").click();
+        await page.locator(".voices li").nth(1).waitFor();
+        await button("Pause").click();
+        await button("Read it all").click();
+        assert.equal(await page.locator(".voices li").count(), 3);
+        await button("The song").click();
+        await page
+          .getByRole("heading", { name: "The boatman’s tune" })
+          .waitFor();
+        assert.equal(await page.locator(".voices li").count(), 1);
+        assert.equal(
+          await page.evaluate(() => speechSynthesis.speaking),
+          false,
+        );
+        await button("Read it all").click();
+        await snap("voices-read");
       }
       if (chapter === "Letter") {
         await snap("letter");
@@ -137,16 +158,17 @@ try {
       );
     }
     await page.goBack();
-    await page.locator("article").waitFor();
+    await page.locator(".card").waitFor();
     await page.locator(".brand").click();
     await page.locator(".letter").click();
-    await page.locator("article").waitFor();
+    await page.locator(".card").waitFor();
     await page.locator(".bookmark").click();
     await page.getByText(/No downloads yet/).waitFor();
     assert.deepEqual(failures, []);
     console.log(width, "passed");
     await page.close();
-  }
+  };
+  await Promise.all([1440, 390, 320, 820].map(visit));
 } finally {
   await browser?.close();
   server.kill();

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, AppState, Image, Text, View } from "react-native";
+import { AppState, Image, View } from "react-native";
 import {
   CameraView,
   useCameraPermissions,
@@ -12,21 +12,25 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { File } from "expo-file-system";
-import { Action, type Palette } from "./Details";
+import { Action, Alert, Copy, Drift, Title, useLook } from "./kit";
+import { Icon } from "./icons";
+import { useGuard } from "./nav";
 import { makeMedia } from "./media";
 import { now, type Media } from "./store";
 
 export function Capture({
   voice,
-  p,
   save,
+  hold,
   dictation = false,
 }: {
   voice: boolean;
   dictation?: boolean;
-  p: Palette;
   save: (media: Media) => Promise<boolean>;
+  // Takes a voice note that stopped early, before the system can clear it.
+  hold?: (media: Media) => Promise<void>;
 }) {
+  const { p } = useLook();
   const [camera, askCamera] = useCameraPermissions();
   const [mic, askMic] = useMicrophonePermissions();
   const [video, setVideo] = useState(false),
@@ -41,6 +45,9 @@ export function Capture({
   const started = useRef("");
   const temporary = useRef<string | null>(null);
   const live = useRef(true);
+  // Expo pauses the recorder before we hear about the background, so its own
+  // isRecording is already false by then. Remember it here instead.
+  const taping = useRef(false);
   const clear = () => {
     try {
       if (temporary.current) {
@@ -55,23 +62,76 @@ export function Capture({
     const listener = AppState.addEventListener("change", (s) => {
       if (s === "active") return;
       view.current?.stopRecording();
-      if (recorder.isRecording)
-        recorder
-          .stop()
-          .catch(() => {})
-          .finally(() => {
-            roll(false);
-            setAudioModeAsync({ allowsRecording: false });
-          });
+      if (taping.current) void interrupted();
     });
     return () => {
       live.current = false;
       listener.remove();
       clear();
-      if (recorder.isRecording) recorder.stop().catch(() => {});
+      if (taping.current) recorder.stop().catch(() => {});
       setAudioModeAsync({ allowsRecording: false }).catch(() => {});
     };
   }, [recorder]);
+  // A call, a lock or another app ends the recording but never discards it.
+  async function interrupted() {
+    taping.current = false;
+    try {
+      await recorder.stop();
+      if (recorder.uri && !dictation) {
+        temporary.current = recorder.uri;
+        const media = makeMedia(
+          "voice",
+          recorder.uri,
+          recorder.uri,
+          started.current,
+          "Voice note",
+        );
+        if (hold)
+          await hold(media).then(clear, () => live.current && setDraft(media));
+        else if (live.current) setDraft(media);
+      }
+    } catch {
+    } finally {
+      roll(false);
+      setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    }
+  }
+  useGuard(() => {
+    if (rolling) {
+      void capture();
+      return true;
+    }
+    if (!draft || busy || dictation) return false;
+    Alert.alert(
+      "Keep this " + (voice ? "recording" : video ? "video" : "photo") + "?",
+      "It hasn’t been added to your memory yet.",
+      [
+        {
+          text: "Keep it",
+          onPress: () => void keepDraft(),
+        },
+        {
+          text: "Let it go",
+          style: "destructive",
+          onPress: () => {
+            clear();
+            setDraft(null);
+          },
+        },
+        { text: "Cancel", style: "cancel" },
+      ],
+    );
+    return true;
+  });
+  async function keepDraft() {
+    if (busy || !draft) return;
+    setBusy(true);
+    try {
+      if (await save(draft)) clear();
+    } finally {
+      setBusy(false);
+    }
+  }
   function review(uri: string) {
     temporary.current = uri;
     if (!live.current) return clear();
@@ -96,6 +156,7 @@ export function Capture({
       if (!rolling) started.current = now();
       if (voice) {
         if (rolling) {
+          taping.current = false;
           await recorder.stop();
           roll(false);
           await setAudioModeAsync({ allowsRecording: false });
@@ -108,6 +169,7 @@ export function Capture({
           });
           await recorder.prepareToRecordAsync();
           recorder.record();
+          taping.current = true;
           roll(true);
         }
       } else if (ready) {
@@ -135,26 +197,15 @@ export function Capture({
     }
   }
   const button = (label: string, press: () => void, solid = false) => (
-    <Action p={p} label={label} press={press} solid={solid} />
+    <Action label={label} press={press} solid={solid} />
   );
-  const text = (s: string) => (
-    <Text
-      style={{
-        fontSize: 17,
-        color: p.soft,
-        lineHeight: 25,
-        textAlign: "center",
-      }}
-    >
-      {s}
-    </Text>
-  );
+  const text = (s: string) => <Copy center>{s}</Copy>;
   if (draft)
     return (
       <>
         {draft.kind === "photo" ? (
           <Image
-            style={{ height: 330, width: "100%" }}
+            style={{ height: 380, width: "100%", borderRadius: 20 }}
             resizeMode="contain"
             source={{ uri: draft.source }}
           />
@@ -170,15 +221,7 @@ export function Capture({
             : dictation
               ? "Transcribe for review"
               : "Keep in this memory",
-          async () => {
-            if (busy) return;
-            setBusy(true);
-            try {
-              if (await save(draft)) clear();
-            } finally {
-              setBusy(false);
-            }
-          },
+          () => void keepDraft(),
           true,
         )}
         {button("Discard and try again", () => {
@@ -240,11 +283,35 @@ export function Capture({
             alignItems: "center",
           }}
         >
-          <Text style={{ fontSize: 46, color: p.ink }}>◉</Text>
+          <Drift distance={rolling ? 7 : 3}>
+            <View
+              style={{
+                width: 112,
+                height: 112,
+                borderRadius: 56,
+                backgroundColor: rolling ? p.accent : p.wash,
+                alignItems: "center",
+                justifyContent: "center",
+                marginBottom: 14,
+              }}
+            >
+              <Icon name="mic" size={46} color={rolling ? p.paper : p.ink} />
+            </View>
+          </Drift>
+          {rolling && (
+            <Title size={30}>
+              {Math.floor(state.durationMillis / 60000) +
+                ":" +
+                String(Math.floor(state.durationMillis / 1000) % 60).padStart(
+                  2,
+                  "0",
+                )}
+            </Title>
+          )}
           {text(
             rolling
-              ? "Recording · " + Math.floor(state.durationMillis / 1000) + " s"
-              : "Take your time.",
+              ? "Listening. Pauses are part of it."
+              : "Take your time. You can listen before you keep it.",
           )}
         </View>
       ) : (
@@ -252,7 +319,8 @@ export function Capture({
           style={{
             borderWidth: 7,
             borderColor: "#ecdcc3",
-            height: 365,
+            borderRadius: 22,
+            height: 420,
             overflow: "hidden",
           }}
         >

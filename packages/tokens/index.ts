@@ -4,12 +4,20 @@ export const palettes = {
     ink: "#18372C",
     soft: "#536459",
     accent: "#284E39",
+    card: "#FFFBF2",
+    line: "#DDD0BA",
+    glow: "#F7B958",
+    wash: "#EFE4D0",
   },
   dark: {
     paper: "#0B1B1C",
     ink: "#F6EBD9",
     soft: "#CCD3BC",
     accent: "#C0D39B",
+    card: "#132A2A",
+    line: "#2F4B48",
+    glow: "#F7B958",
+    wash: "#1A3433",
   },
 };
 export const defaults = {
@@ -21,6 +29,9 @@ export const defaults = {
   ambience: 45,
   river: true,
   taps: true,
+  touch: true,
+  table: true,
+  welcomed: false,
 };
 export type Settings = typeof defaults;
 export function restore(raw: string | null) {

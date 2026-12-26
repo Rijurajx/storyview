@@ -33,3 +33,27 @@ D18 · 26 December 2026. User requested optional local media understanding and t
 D19 · A place, song or memory can have a clearly imagined voice. Keep the tone per subject and the exchange temporary. No impersonation of a person or reconstruction of someone's voice. Earlier question-only and manual-caption limits are superseded. Separate the generated draft from authored notes. No saved chat or permanent AI grants.
 
 D20 · 26 December 2026. Use explicit playback of one generated reply at a time. Request only installed offline system voices. Do not fetch a voice or fall back to remote synthesis. Device speech services form a separate trust boundary. Keep recording, transcription and reading distinct. Never send the entire exchange to the system reader.
+
+## 26 December 2026 · Claude
+
+The user asked for free arrangement, seasons and feelings, year comparisons, visit prompts, the Voices chapter, five fixes and a rethought app flow.
+
+D21 · Four tabs with their own page stacks replace one scrolling home. Alternatives were a navigation library and a drawer. A small tested reducer avoids another native dependency and keeps the closing animation under our control. Cost: we maintain it.
+
+D22 · Table positions are fractions of width in the memories table. Drag starts on a hold so a swipe still scrolls. Every gesture has a button equivalent.
+
+D23 · Removal asks once for boards and memories, then offers Undo. Pieces skip the question. Files are released after the undo window. Supersedes in-memory-only undo for edits.
+
+D24 · Save drafts instead of warning on Back. An interrupted recording is kept as a draft and never attached without a choice. Drafts stay out of backups because they are not finished.
+
+D25 · Feelings and seasons are chosen, never inferred. They are excluded from Firefly's prompt.
+
+D26 · Visit prompts use system region monitoring, per place, off by default. This lifts the earlier block on background location. "I was just there" stays equal and permission-free. Monitoring consent is excluded from archives, because restoring a file is not consent.
+
+D27 · A backup with missing media continues, says so first, and marks each gap. A blocked backup protects nothing.
+
+D28 · The reply check works on concepts in ten languages and drops single sentences. Rejecting whole replies made them needlessly blank. The limits stay documented.
+
+D29 · Supersedes the Voices part of D11. The chapter is a written, captioned example, labelled as one. No recorded or generated voice is shipped, which avoids licence and impersonation questions.
+
+D30 · The splash is the existing mark. The icon is a paper boat before a low sun, drawn in code so it can be regenerated.
