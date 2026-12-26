@@ -1,12 +1,14 @@
+import type { Touch } from "./sound";
 import { useRef, useState } from "react";
 
-export default function Postcard() {
+export default function Postcard({ touch }: { touch: (kind: Touch) => void }) {
   const [message, setMessage] = useState(
     "I still remember the sound of the oars.",
   );
   const [status, announce] = useState("");
   const card = useRef<HTMLElement>(null);
   async function save() {
+    touch("fold");
     try {
       const canvas = document.createElement("canvas");
       canvas.width = 1280;
@@ -44,10 +46,11 @@ export default function Postcard() {
       link.href = canvas.toDataURL("image/png");
       link.download = "A letter to Prinsep Ghat.png";
       link.click();
-      announce("Postcard ready. Check your downloads.");
+      announce("Folded and saved to your downloads. It went nowhere else.");
+      touch("away");
       if (
         !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-        !card.current?.closest(".still")
+        !document.querySelector(".still")
       )
         card.current?.animate(
           [
@@ -62,22 +65,35 @@ export default function Postcard() {
     }
   }
   return (
-    <article ref={card} className="card">
-      <label htmlFor="words">Dear Prinsep Ghat,</label>
-      <textarea
-        value={message}
-        onChange={(e) => {
-          setMessage(e.target.value);
-          announce("");
-        }}
-        id="words"
-        aria-label="Your letter"
-        maxLength={130}
-        spellCheck={false}
-        autoComplete="off"
-      />
-      <button onClick={save}>Fold &amp; save ↓</button>
-      <small role="status">{status}</small>
-    </article>
+    <section id="letter" className="letter wrap">
+      <header className="rise">
+        <h2>Write to somewhere.</h2>
+        <p>
+          A few lines to a place that mattered. Your words never leave this page
+          unless you save them.
+        </p>
+      </header>
+      <article ref={card} className="card rise">
+        <label htmlFor="words">Dear Prinsep Ghat,</label>
+        <textarea
+          value={message}
+          onChange={(e) => {
+            setMessage(e.target.value);
+            announce("");
+          }}
+          id="words"
+          aria-label="Your letter"
+          maxLength={130}
+          spellCheck={false}
+          autoComplete="off"
+        />
+      </article>
+      <button className="bubble solid" onClick={save}>
+        Fold &amp; save
+      </button>
+      <p className="fine" role="status">
+        {status}
+      </p>
+    </section>
   );
 }

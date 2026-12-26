@@ -8,7 +8,9 @@ For each shipping asset record path, creator, source, rights or licence, attribu
 
 - apps/web/public/2012.jpg (571412 bytes) and 2026.jpg (600988 bytes). Generated for Storyview using OpenAI image generation from text, converted to JPEG quality 89. Fictional river scenes, no mockup pixels. Local after site load. Semantic scene description, time labels and warm background survive image failure. Review output rights and likenesses before distribution.
 - apps/web/public/Lora_400Regular.ttf and Lora_400Regular_Italic.ttf (131 and 136 KiB). Unmodified Lora Project Authors via @expo-google-fonts/lora 0.4.2. Mobile bundles the same two files through Metro. SIL OFL 1.1 in apps/web/public/Lora-license.txt. System fallbacks. Include licence in mobile distribution notices before release.
-- apps/mobile/assets and apps/web/public contain identical river.wav (517 KiB) and drop.wav (12 KiB). Original Storyview procedural water noise and droplet by Codex, source scripts/water.py. No third-party samples. Bundled on mobile, local site assets on web. Optional with silent fallback.
+- apps/mobile/assets holds river.wav (517 KiB) and drop.wav (12 KiB). Original Storyview procedural water noise and droplet by Codex, source scripts/water.py. No third-party samples. The website no longer ships them.
+- apps/web/app/sound.ts writes all website music and sound as it plays: an original tune for Storyview (felt piano by day, flute at night), river, birds, crickets and touches. Synthesised with Web Audio. No samples, recordings or third-party melody.
+- apps/web/public/app holds eight screens (about 800 KiB) captured from the Android release build on an emulator, with the fictional sample board only. Recapture them when those app screens change.
 - Inline mark, envelope, threads and fireflies drawn in source for Storyview. Sample text in packages/demo is fictional. docs/evidence contains test captures only. No external music files.
 
 ## Reference 02 artwork · 25 December 2026

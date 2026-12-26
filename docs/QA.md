@@ -94,3 +94,12 @@ Defects found and fixed in this pass: pages covered the tab bar. A held finger w
 Web: [Voices](evidence/web-voices.jpg) and [narrow](evidence/web-voices-narrow.jpg). Read aloud was not heard, because the test browser stays muted.
 
 Not tested: a real arrival, departure and delivered notification. The permission prompts themselves (granted by adb). A physical phone, frame rate, haptics and audible sound. TalkBack and VoiceOver. Native iOS. Firefly with its model after the reply check changed. Rename, tidy, song links and adding a new board on the device, beyond shared code paths. Upgrading an existing v4 install on a device.
+
+## Website rebuild · 26 December 2026 · Claude
+
+- npm run browser at 1440, 390, 820 and 320 in Chrome. Covers: no audio before a press, live and finite output after one, theme switch and its memory after reload, following the device, levels, mute, Still scene, the bench slider, dragging, arrow keys and table edges, memories, voices, app captures, postcard download, every chapter link, horizontal overflow, target size and no external requests.
+- [Day](evidence/web-day.jpg), [night](evidence/web-night.jpg), [dusk](evidence/web-dusk.jpg), [table](evidence/web-table.jpg), [app](evidence/web-app.jpg), [phone by day and night](evidence/web-phone.jpg). The older web-* images show the previous site.
+- With motion on at 1440 × 900 on this Mac: 61 fps idle and during dusk, longest frame 17 ms.
+- Music, river and touches rendered offline: peak 0.42 or lower, no clipping. That render found a defect, now fixed: short paper sounds contained invalid samples, which would have silenced the page.
+
+Not tested: listening by ear, on speakers or headphones. Safari, Firefox, real phones, touch dragging and screen readers.

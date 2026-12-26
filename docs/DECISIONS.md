@@ -57,3 +57,13 @@ D28 · The reply check works on concepts in ten languages and drops single sente
 D29 · Supersedes the Voices part of D11. The chapter is a written, captioned example, labelled as one. No recorded or generated voice is shipped, which avoids licence and impersonation questions.
 
 D30 · The splash is the existing mark. The icon is a paper boat before a low sun, drawn in code so it can be regenerated.
+
+### Website rebuild · 26 December 2026
+
+The user found the layout, components and day and night toggle strange and asked for a full restructure with music and interaction sound.
+
+D31 · Supersedes D13 and the chapter layout of D11 for the website. A scrolling page replaces chapters stacked in one viewport. Visitors know how to scroll, content no longer competes for one screen, and links and browser history work without script.
+
+D32 · Music and effects are synthesised in the browser instead of shipped as files. No licence, no download, and touches can follow the harmony. The cost is a simpler timbre than a recording.
+
+D33 · The app section shows real captures, in the matching theme, instead of drawn mockups.

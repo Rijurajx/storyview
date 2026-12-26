@@ -93,3 +93,14 @@ Five seasons, including Monsoon. Six feelings: Warm, Calm, Joyful, Grateful, Lon
 
 ### Voices, on the web
 Three written conversations, each shown with the kept words it draws on. Captions appear in time, or all at once. Nothing plays by itself. Read aloud appears only when sound is on and the device has its own English voice.
+
+## Website, rebuilt · 26 December 2026
+
+Supersedes the fixed single-screen site, the left chapter ticks, the bookmark and the vertical sun and moon arc.
+
+- **One page, seven stops.** River, bench, table, voices, the app, letter, closing river. The bottom bar is the app's own bar: same shape, icons and firefly. Get app sits in the middle.
+- **Day and night.** Two complete palettes from packages/tokens, not a filter. Every colour is a registered CSS property, so paper, ink, sky and water travel together for about 1.8 s. The sun crosses a small window and becomes the moon. The choice is applied before first paint, so neither theme flashes. Follows the device until the visitor chooses.
+- **The river answers.** A canvas draws light on the water, stars, fireflies and rings where it is touched. It stops off screen, in a hidden tab, with Still scene and with reduced motion.
+- **Sound.** Silent until asked. One tune told twice, by day on piano at 60 bpm and at night slower, on flute. Every third pass the melody rests and the river is heard. Touches take their note from the chord that is playing, so a tap never clashes. Three levels: overall, music and river, touches.
+- **Controls.** The app's soft pills with a quick press and a springy release, 44 px or larger. Everything draggable also moves with arrow keys.
+- **Words.** Plain and short. State the release status honestly.

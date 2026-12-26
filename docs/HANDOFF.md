@@ -56,3 +56,7 @@ Supersedes the App.tsx, Places, SQLite v4 and "site voice demo open" statements 
 5. Run Firefly with its model in several languages against the new reply check.
 
 Store release would need Google's background location declaration.
+
+### Website rebuild · 26 December 2026 · Claude
+
+The scrapbook work above is pushed to main as e22fa53. The website has since been rebuilt, on top of that commit. See D31–D33, "Website, rebuilt" in DESIGN.md and the last section of QA.md. The web copies of river.wav and drop.wav were removed, and mobile keeps its own. Next for the site: listen to it and tune levels in Sound.set, then check Safari and a real phone.

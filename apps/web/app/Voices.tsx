@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Touch } from "./sound";
 import { volume, type Settings } from "../../../packages/tokens";
 
 // Written by us, not generated. Every reply uses only the memory quoted in it.
@@ -43,10 +44,10 @@ const voices = [
 
 export default function Voices({
   prefs,
-  hush,
+  touch,
 }: {
   prefs: Settings;
-  hush: () => void;
+  touch: (kind: Touch, step?: number) => void;
 }) {
   const [index, choose] = useState(0);
   const [shown, show] = useState(1);
@@ -80,8 +81,9 @@ export default function Voices({
     let live = true;
     const next = () => {
       if (!live) return;
-      if (shown < voice.lines.length) show(shown + 1);
-      else play(false);
+      if (shown >= voice.lines.length) return play(false);
+      show(shown + 1);
+      touch("drop", shown + index);
     };
     if (audible && line[0] !== "you") {
       const said = new SpeechSynthesisUtterance(line[1]);
@@ -110,45 +112,59 @@ export default function Voices({
     show(1);
   };
   return (
-    <div className="voices">
+    <section id="voices" className="voices wrap">
+      <header className="rise">
+        <h2>If it could answer you.</h2>
+        <p>
+          A place, a song or a memory can ask you to stay a little, using only
+          the words you kept.
+        </p>
+      </header>
       <div className="speakers" role="group" aria-label="Who is speaking">
         {voices.map((v, i) => (
           <button
             key={v.name}
             aria-pressed={i === index}
-            onClick={() => turn(i)}
+            onClick={() => {
+              turn(i);
+              touch("drop", i * 2);
+            }}
           >
             <img src={v.image} alt="" />
             <span>{v.who}</span>
           </button>
         ))}
       </div>
-      <article aria-label={"A conversation with " + voice.name}>
-        <h2>{voice.name}</h2>
+      <article
+        className="talk"
+        aria-label={"A conversation with " + voice.name}
+      >
+        <h3>{voice.name}</h3>
         <p className="kept">
-          <b>You kept:</b> “{voice.memory}”
+          You kept: <q>{voice.memory}</q>
         </p>
         <ol aria-live="polite">
-          {voice.lines.slice(0, shown).map(([from, text], i) => (
-            <li
-              key={index + text}
-              className={
-                (from === "you" ? "you" : "") +
-                (playing && i === shown - 1 ? " now" : "")
-              }
-            >
+          {voice.lines.slice(0, shown).map(([from, text]) => (
+            <li key={index + text} className={from === "you" ? "you" : ""}>
               <span className="hush">
                 {from === "you" ? "You: " : voice.who + ": "}
               </span>
               {text}
             </li>
           ))}
+          {playing && shown < voice.lines.length && (
+            <li className="wait" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </li>
+          )}
         </ol>
         <div className="controls">
           <button
+            className="bubble solid"
             onClick={() => {
               if (playing) return play(false);
-              hush();
               if (shown === voice.lines.length) show(1);
               play(true);
             }}
@@ -160,12 +176,15 @@ export default function Voices({
                 : "Let them talk"}
           </button>
           {shown < voice.lines.length && !playing && (
-            <button onClick={() => show(voice.lines.length)}>
+            <button
+              className="bubble soft"
+              onClick={() => show(voice.lines.length)}
+            >
               Read it all
             </button>
           )}
           {local && level > 0 && (
-            <label>
+            <label className="check">
               <input
                 type="checkbox"
                 checked={aloud}
@@ -176,10 +195,10 @@ export default function Voices({
           )}
         </div>
       </article>
-      <small>
+      <p className="fine">
         A written example. In the app, replies are made on your phone from the
         memories you choose. They are imagined, and never your place speaking.
-      </small>
-    </div>
+      </p>
+    </section>
   );
 }

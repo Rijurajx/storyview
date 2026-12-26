@@ -97,3 +97,7 @@ Supersedes the single-file App.tsx, the v4 schema limits and the "no background 
 - **Reply check.** concepts.ts lists concrete ideas (weather, colours, people, times and so on) in English, Spanish, French, German, Portuguese, Italian, Hindi, Bengali, Chinese and Japanese. dialogue.ts drops any sentence with a listed concept or a number that is absent from the chosen passages and the person's own words. English sentences are also checked for unfamiliar names. A statement in any other language must share at least half of its longer words with that text. Questions are exempt from that last rule, so an unlisted detail inside a question can pass. If nothing is left, a plain written invitation is used. This lowers the chance of an invented detail. It does not prove fidelity.
 
 Android permissions added: ACCESS_BACKGROUND_LOCATION, POST_NOTIFICATIONS and RECEIVE_BOOT_COMPLETED. No foreground service and no push token. iOS adds the Always location text and the location background mode.
+
+## Website structure · 26 December 2026
+
+apps/web/app/page.tsx owns preferences, the sound lifecycle and the bars. Scene.tsx is the river, used twice. Time, Board, Voices, Phone and Postcard are the sections between. sound.ts has pure functions that accept any BaseAudioContext, so they can be rendered offline for measurement, and a Sound class that schedules one second ahead. The AudioContext is created only after a press and suspended in a hidden tab. Preferences keep the key storyview.light-and-sound. Letter text and table positions are never stored.

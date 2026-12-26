@@ -69,7 +69,7 @@ Read [AGENTS.md](AGENTS.md), [the brief](Storyview-Codex-Brief.md), [handoff](do
 
 ## Exploring the river revision
 
-On the website select **Boards** or open the main photograph. Drag the pearl between the sun and moon. Open each print, play the river with the record, or open the envelope and edit the postcard. **Fold & save** creates a local PNG. Leaving the chapter discards the draft. The sample is fictional.
+The website is one long page. **Begin with sound** starts the music and river, the small window at the top turns day into night, and the bar at the bottom moves between chapters. Touch the water, slide the bench from 2012 to 2026, drag the papers on the table or tap to open them, and write the postcard. **Fold & save** creates a PNG on your device.
 
 On the website, **Voices** shows three written conversations with captions. On mobile, open the sample board for illustrated memories. Existing boards are preserved without adding fictional photographs. Use **Settings** to switch between Match phone, Day and Night. The [visual evidence](docs/evidence/) includes both original and revised captures.
 

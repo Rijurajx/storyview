@@ -1,5 +1,5 @@
 """Render two original mono sound effects offline. No samples."""
-import math,random,wave,struct,shutil,pathlib
+import math,random,wave,struct,pathlib
 random.seed(17)
 rate=22050
 for name,length in [('river',12),('drop',.28)]:
@@ -19,4 +19,3 @@ for name,length in [('river',12),('drop',.28)]:
                 value=.43*math.sin(math.tau*(490*t+390*t*t))*math.exp(-21*t)*min(1,t*130)
             frames.extend(struct.pack('<h',int(value*32000)))
         stream.writeframes(frames)
-    shutil.copy(path,'apps/web/public')
