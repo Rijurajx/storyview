@@ -1,7 +1,7 @@
 import { when, type DB, type Memory, type Part } from "./store.ts";
 import { playerFor } from "./context.ts";
 import { words } from "./concepts.ts";
-import type { Subject } from "./dialogue.ts";
+import { recalls, type Subject } from "./dialogue.ts";
 
 // What Firefly may know: everything kept on boards that are not private,
 // written out as plain lines. The model sees this and nothing else.
@@ -288,34 +288,79 @@ export function scrapbook(
     used,
   };
 }
-// What a message brings to mind that has not been read out yet: up to two
-// other memories, and the person's own earlier words.
-export function reminded(
+// Everything Firefly reads for one answer: the pages this message is about,
+// and what the person said before.
+export function notes(
   db: DB,
-  here: string,
+  subject: Subject,
   message: string,
-  used: Set<number>,
   now: number,
-  budget = 900,
+  budget = 1400,
 ) {
-  const query = roots(message);
-  const lines: string[] = [];
-  let left = budget;
-  const near = open(db)
-    .filter((m) => !used.has(m.id))
-    .map((m) => ({ m, score: likeness(query, whole(db, m, 420)) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || b.m.id - a.m.id);
-  for (const { m } of near.slice(0, 2)) {
-    const text = whole(db, m, 160);
-    if (text.length > left) continue;
-    lines.push(text);
-    left -= text.length;
-    used.add(m.id);
+  const before = recalled(db, subjectKey(db, subject), message, now, 3);
+  return (
+    scrapbook(db, subject, message, budget).text +
+    (before.length ? "\n\nThey told you before:\n" + before.join("\n") : "")
+  );
+}
+// The person's own words closest to a message, read back exactly. Nothing here
+// is written by the model, except what it said a photo shows.
+// Without a message, it is simply the newest thing they wrote.
+export function closest(
+  db: DB,
+  subject: Subject,
+  message: string | null,
+  told: string[] = [],
+) {
+  const query = roots(message ?? "");
+  const about = recalls(message ?? "");
+  const day = /\b(when|where|(which|what) (year|month|day|date|place))\b/i.test(
+    message ?? "",
+  );
+  let best: { score: number; line: string } | null = null;
+  // What they said in this talk counts as much as what they kept.
+  for (const t of told) {
+    const score = likeness(query, t) + 0.6;
+    if (score > 1 && score >= (best?.score ?? 0))
+      best = { score, line: `you told me “${one(t, 200)}”` };
   }
-  const before = recalled(db, here, message, now, 3);
-  if (before.length) lines.push("They told you before:", ...before);
-  return lines.join("\n");
+  for (const m of open(db)) {
+    if (subject.kind === "memory" && m.id !== subject.id) continue;
+    if (subject.kind === "board" && m.board !== subject.id) continue;
+    if (message === null && m.feeling === "Heavy") continue;
+    const name = `“${one(m.title, 60)}”`;
+    const title = likeness(query, m.title + " " + (m.place ?? ""));
+    const set = [when(m.stamp), m.place && "at " + m.place].filter(Boolean);
+    if (day && title && set.length && title + 2 > (best?.score ?? 0))
+      best = { score: title + 2, line: `${name} is from ${set.join(", ")}` };
+    for (const part of kept(db, m.id)) {
+      const mine = part.body || (part.kind !== "audio" && part.caption);
+      const wrote = mine ? likeness(query, mine) : 0;
+      const showed = part.seen ? likeness(query, part.seen) : 0;
+      // Read back whichever of the two the message is really about.
+      const theirs = !!mine && wrote >= showed;
+      const near = theirs ? wrote : showed;
+      const said = theirs
+        ? `in ${name}, you wrote “${one(mine, 200)}”`
+        : part.kind === "voice" && part.seen
+          ? `in ${name}, a voice says “${one(part.seen, 200)}”`
+          : part.kind === "photo" && part.seen
+            ? `there’s a photo in ${name}. What I see in it: ${one(part.seen, 160)}`
+            : null;
+      if (!said) continue;
+      const score =
+        message === null
+          ? theirs
+            ? m.id
+            : 0
+          : near || (about && title)
+            ? near + title + (theirs ? 0.5 : 0)
+            : 0;
+      if (score >= 1 && score > (best?.score ?? 0))
+        best = { score, line: said };
+    }
+  }
+  return best && (/[.!?…]”?$/.test(best.line) ? best.line : best.line + ".");
 }
 
 // What Firefly has not seen or heard yet.

@@ -129,3 +129,15 @@ A real phone (speed, heat, memory pressure), the Google Photos app itself, Spoti
 ## River scenes · 27 December 2026 · Claude
 
 Chrome on a Mac, production build. `npm run check` clean, `npm test` 35/35, `npm run browser` passed. At 1440 × 900 both scenes changed in both directions at about 60 frames a second, worst frame 17 ms, with about 1.4 s near dusk. Checked by eye at 1440 and 390 px: [dusk](evidence/web-dusk.jpg), [closing day](evidence/web-closing-day.jpg), [closing dusk](evidence/web-closing-dusk.jpg), [closing night](evidence/web-closing-night.jpg). Fixed on the way: light on the water was drawn too high, most visibly on phones. Not tested: Safari, Firefox and a real phone.
+
+## Firefly, everyday talk · 27 December 2026 · Claude
+
+The user's own ten messages were replayed on both pinned models, first with the old code and then the new. The old code looped on the light model (ten questions, one repeated "I don't know…" answer) and on the full one. The new code gave a fitting reply to each, across several random seeds.
+
+- Ten simple facts, five seeds each, after unrelated chat: light 42/50, full 45/50. Both missed the 2022 World Cup winner every time.
+- `npm run check` clean, `npm test` 38/38, ARM64 release built.
+- Android 14 emulator: the same messages typed into the app, with the old "I don't know" history already stored. Light and full both answered, with no crash. [Everyday talk](evidence/firefly-everyday.png). The sight files were empty placeholders there, so photos were not looked at in this run.
+
+**Known limits.** Wrong facts said with confidence, more often on light. Paper-folding steps are wrong on both. Hindi and romanised Hindi or Bengali are poor on light and mixed on full. Now and then an odd or self-contradicting line. Whether a message is about the person's life is decided by word patterns, so some will be sorted wrongly.
+
+**Not tested.** A real phone, reading photos after this change, and other languages by a speaker.

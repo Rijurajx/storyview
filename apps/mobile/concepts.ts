@@ -71,6 +71,11 @@ export function english(text: string) {
   if (!all.length || /[^\x00-\x7F‘’“”—–…]/.test(text)) return false;
   return all.filter((w) => common.has(w)).length / all.length >= 0.2;
 }
+const filler = new Set(
+  "about after again also always because been before being both came come could does doing down even ever every from give goes going gone have here into just keep kept knew know like made make many more most much must never only other over really same should some still such take tell than that their them then there these they thing things think this those through told very want wanted well went were what when where which while will with wrote would your yours".split(
+    " ",
+  ),
+);
 // Share of a sentence's longer words that come from the person's own text.
 export function overlap(sentence: string, support: string) {
   const cjk = sentence.match(
@@ -81,8 +86,10 @@ export function overlap(sentence: string, support: string) {
     return pairs.filter((p) => support.includes(p)).length / pairs.length;
   }
   const base = words(support).map((w) => w.slice(0, 5));
-  const long = words(sentence).filter((w) => [...w].length >= 4);
-  if (!long.length) return 0;
+  const long = words(sentence).filter(
+    (w) => [...w].length >= 4 && !filler.has(w),
+  );
+  if (!long.length) return 1;
   return long.filter((w) => base.includes(w.slice(0, 5))).length / long.length;
 }
 export const digits = (text: string) =>

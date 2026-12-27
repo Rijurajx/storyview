@@ -78,3 +78,7 @@ Supersedes schema v5, archive format 2, the Qwen2.5 and SmolVLM models and "conv
 ### River scenes · 27 December 2026 · Claude
 
 The website's first and closing scenes now use one picture each in three lights. See D42, scripts/light.py and Scene.tsx. The mobile app's day and night pair could be replaced the same way.
+
+### Firefly, everyday talk · 27 December 2026 · Claude
+
+On top of 0b7717c, uncommitted. dialogue.ts, knowledge.ts, concepts.ts, mind.ts, Firefly.tsx and tests/firefly.test.mjs changed. character(), conversation() and reminded() are gone. prompt(), respond(), notes() and closest() replace them. No schema or native change. See D43 and the last section of QA.md. Next: the user's verdict on a real phone, then photos on the new path, then languages.

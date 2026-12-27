@@ -27,17 +27,12 @@ import { Page, useHere, useNav } from "./nav";
 import { readAll, transcribe } from "./understand";
 import { useReading } from "./useReading";
 import {
-  asks,
   care,
-  character,
-  conversation,
-  grounded,
+  givesUp,
   inDanger,
-  introduction,
-  tender,
   moods,
-  plainReply,
   preferredMood,
+  respond,
   saveMood,
   type Exchange,
   type Subject,
@@ -51,13 +46,6 @@ type Line = {
   care?: boolean;
   old?: boolean;
 };
-const today = () =>
-  new Date().toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 export function Firefly({
   subject,
   opener,
@@ -91,18 +79,14 @@ export function Firefly({
     ...first.past.map((t) => ({ user: t.user, reply: t.reply, old: true })),
     ...(first.line ? [{ user: null, reply: first.line }] : []),
   ]);
-  // What the open model has read so far. It only grows, which keeps it quick.
-  const session = useRef<{
-    system: string;
-    support: string;
-    used: Set<number>;
-    turns: Exchange[];
-  } | null>(null);
   const said = useRef<Exchange[]>(
     [
       ...first.past.slice(-4),
       ...(first.line ? [{ user: null, reply: first.line }] : []),
-    ].map((t) => ({ user: t.user, reply: t.reply, aside: "" })),
+    ]
+      // Old answers that gave up would only teach it to give up again.
+      .filter((t) => !givesUp(t.reply))
+      .map((t) => ({ user: t.user, reply: t.reply })),
   );
   const mind = mindReady();
   const known = know.open(db);
@@ -115,6 +99,10 @@ export function Firefly({
           : subject.memories.includes(m.id),
     )
     .map((m) => m.id);
+  // The names of what is kept help tell a question about them from any other.
+  const names = [
+    ...new Set(known.flatMap((m) => [m.title, m.boardTitle, m.place ?? ""])),
+  ].filter(Boolean);
   const secret = subject.kind !== "all" && !scope.length;
   const hidden =
     secret &&
@@ -133,92 +121,46 @@ export function Firefly({
 
   const end = (animated = true) =>
     setTimeout(() => scroller.current?.scrollToEnd({ animated }), 60);
-  function begin(budget: number) {
-    const book = know.scrapbook(db, subject, "", budget);
-    session.current = {
-      system: character(subject, mood, book.text, today()),
-      support: book.text + " " + today(),
-      used: book.used,
-      turns: said.current.slice(-4),
-    };
-    return session.current;
-  }
   async function answer(message: string, job: Job) {
-    return awake(job, false, async (ctx) => {
-      job.status("Thinking…");
-      let now =
-        session.current && session.current.turns.length < 10
-          ? session.current
-          : begin(mind === "full" ? 4200 : 3000);
-      const aside = () =>
-        know.reminded(db, key, message, now.used, Date.now(), 900);
-      let extra = aside();
-      let prompt = conversation(now.system, now.turns, message, extra);
-      // Some scripts take far more room. Read less rather than fail.
-      for (const budget of [2200, 1000]) {
-        if ((await ctx.tokenize(prompt)).tokens.length < 3800) break;
-        now = begin(budget);
-        now.turns = now.turns.slice(-2);
-        extra = "";
-        prompt = conversation(now.system, now.turns, message, extra);
-      }
-      job.check();
-      const support = [
-        now.support,
-        ...now.turns.flatMap((t) => [t.user || "", t.aside]),
-        extra,
-        message,
-      ].join(" ");
-      const asked = asks(said.current.at(-1)?.reply);
-      let raw = "";
-      const result = await ctx.completion({ ...sampling, prompt }, (t) => {
-        raw += t.token;
-        // Only whole sentences that pass the check are ever shown.
-        const done = Math.max(
-          ...[".", "!", "?", "।", "。", "？"].map((c) => raw.lastIndexOf(c)),
-        );
-        if (done > 0 && live.current)
-          stream(
-            grounded(raw.slice(0, done + 1), support, asked, message).text,
+    const reply = await respond({
+      message,
+      said: said.current,
+      mood,
+      names,
+      anywhere: subject.kind === "all",
+      full: mind === "full",
+      notes: () =>
+        know.notes(
+          db,
+          subject,
+          message,
+          Date.now(),
+          mind === "full" ? 2200 : 1400,
+        ),
+      closest: (words, told) => know.closest(db, subject, words, told),
+      think: (prompt, temperature, check) =>
+        awake(job, false, async (ctx) => {
+          job.status("Thinking…");
+          let raw = "";
+          const result = await ctx.completion(
+            { ...sampling, temperature, prompt },
+            (t) => {
+              raw += t.token;
+              // Only whole sentences that pass the check are ever shown.
+              const done = Math.max(
+                ...[".", "!", "?", "।", "。", "？"].map((c) =>
+                  raw.lastIndexOf(c),
+                ),
+              );
+              if (done > 0 && live.current)
+                stream(check(raw.slice(0, done + 1)));
+            },
           );
-      });
-      job.check();
-      const checked = grounded(result.text || raw, support, asked, message);
-      const own = db.getAllSync<{ body: string }>(
-        `SELECT coalesce(body,caption) body FROM parts WHERE memory IN (${scope.slice(0, 40).map(Number).join(",") || 0}) AND kind IN ('note','letter','photo','video') AND coalesce(body,caption) IS NOT NULL ORDER BY id DESC LIMIT 1`,
-      )[0]?.body;
-      const plain = plainReply(message, own ?? null, subject.name);
-      const reply =
-        checked.text ||
-        (said.current.at(-1)?.reply === plain
-          ? "I’m here, and I’m listening."
-          : plain);
-      const turn: Exchange = {
-        user: message,
-        aside: extra,
-        reply:
-          checked.whole && checked.text ? (result.text || raw).trim() : reply,
-      };
-      now.turns = [...now.turns, turn];
-      said.current = [...said.current, turn];
-      return reply;
+          job.check();
+          return (result.text || raw).trim();
+        }),
     });
-  }
-  // Who Firefly is, and the first answer to something painful, are in words
-  // written by people. They stay part of the conversation.
-  function byHand(message: string) {
-    const reply =
-      introduction(message) ??
-      tender(
-        message,
-        said.current.map((t) => t.reply),
-        mind === "full",
-      );
-    if (!reply) return null;
-    const turn: Exchange = { user: message, aside: "", reply };
-    if (session.current)
-      session.current.turns = [...session.current.turns, turn];
-    said.current = [...said.current, turn];
+    said.current = [...said.current, { user: message, reply }];
     return reply;
   }
   function talk(message: string | null) {
@@ -238,14 +180,13 @@ export function Firefly({
       const fresh = know.unread(db, scope).length;
       if (fresh) {
         // Look at what this conversation is about before saying anything.
-        if (await readAll(db, job, scope, text ? 2 : 6)) session.current = null;
+        await readAll(db, job, scope, text ? 2 : 6);
       }
       // Its first words come straight from what was kept, never made up.
       const reply = text
-        ? (byHand(text) ?? (await answer(text, job)))
+        ? await answer(text, job)
         : know.opening(db, subject, Date.now());
-      if (!text)
-        said.current = [...said.current, { user: null, aside: "", reply }];
+      if (!text) said.current = [...said.current, { user: null, reply }];
       know.say(db, key, text, reply, Date.now());
       if (!live.current) return;
       setLines((l) => [...l, { user: text, reply }]);
@@ -301,7 +242,6 @@ export function Firefly({
               press={() => {
                 sheet.close();
                 tone(m);
-                session.current = null;
                 nav.save(() => saveMood(db, subject, m));
               }}
             />
@@ -311,7 +251,7 @@ export function Firefly({
           <Way
             icon="spark"
             label="What Firefly knows here"
-            detail="Exactly what it reads before it answers"
+            detail="The pages it looks at before it answers"
             press={() =>
               sheet.open(() => (
                 <View style={{ gap: 14 }}>
@@ -346,7 +286,6 @@ export function Firefly({
                     onPress: () => {
                       cancel();
                       if (!nav.save(() => know.forget(db, key))) return;
-                      session.current = null;
                       said.current = [];
                       setLines([]);
                       toast("Forgotten");

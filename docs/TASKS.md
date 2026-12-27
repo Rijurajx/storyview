@@ -38,4 +38,4 @@ Implemented reviewed drafts, optional downloads and file installs, local CPU dia
 05/06/07/08/09 and five reported fixes. See D21–D30 and the matching section in QA.md. Remaining: field-test visits, TalkBack and VoiceOver, large type on small phones, iOS native run.
 
 ### Firefly and music · Claude · 27 December 2026
-05/10: requested by the user. See D34–D41 and the matching section in QA.md. Remaining: real-phone speed and memory, the Google Photos app, Spotify, in-app model download, iOS native run, TalkBack.
+05/10: requested by the user. See D34–D41 and the matching section in QA.md. Everyday talk reworked after the user tried it on a phone, see D43. Remaining: real-phone speed and memory, the Google Photos app, Spotify, in-app model download, iOS native run, TalkBack.

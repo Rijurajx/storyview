@@ -102,8 +102,8 @@ Use a native build. The local module in apps/mobile/modules/keepsake must stay i
 1. Open **Settings → Models & what it has seen**. Choose **Firefly, full** (1.9 GB, for phones with 6 GB of memory or more) or **Firefly, light** (679 MB). **Listening** (190 MB) turns voice into text. The app suggests a size for the phone. Downloads come from Hugging Face, can pause and resume, and are checked against a pinned SHA-256. Removal is on the same page.
 2. To install offline, copy the exact files listed in [ASSETS.md](docs/ASSETS.md) to the phone and choose **Add model files from this phone**.
 3. Talk from a memory (**Sit with this memory**), a board (**⋯ → Talk about this board**), a place, a song, or **Talk with Firefly** on Boards. It looks at anything new first. **Look at all now** on the models page does everything at once.
-4. **⋯ → What Firefly knows here** shows exactly what it reads. Open an attachment's details to correct what it saw or heard. **Keep it from Firefly** on a board makes that board private.
-5. Conversations are kept on the phone until you choose **Forget**. They are not in backups. Firefly can be wrong, and says it is an AI.
+4. **⋯ → What Firefly knows here** shows the pages it looks at. It reads them only when a message is about your own life. Everyday chat is answered without the scrapbook. Open an attachment's details to correct what it saw or heard. **Keep it from Firefly** on a board makes that board private.
+5. Conversations are kept on the phone until you choose **Forget**. They are not in backups. Firefly can be wrong, and says it is an AI. The light size is weakest on facts, languages other than English, and long talks.
 
 ## Songs and the player
 

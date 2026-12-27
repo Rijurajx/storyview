@@ -4,13 +4,15 @@ import { DatabaseSync } from "node:sqlite";
 import * as s from "../apps/mobile/store.ts";
 import * as k from "../apps/mobile/knowledge.ts";
 import {
-  character,
-  conversation,
+  cueFor,
+  givesUp,
   grounded,
   inDanger,
   introduction,
   tender,
   plainReply,
+  prompt,
+  respond,
 } from "../apps/mobile/dialogue.ts";
 import {
   agreed,
@@ -110,16 +112,15 @@ test("Firefly knows every attachment, and says what it hasn't seen", async () =>
   // Other boards appear by name until a message brings them up.
   assert.match(book, /by name only.*Ward seven/s);
   assert(!book.includes("machine stopped"));
-  const used = new Set([boats]);
-  const extra = k.reminded(
+  const extra = k.notes(
     db,
-    "memory:" + boats,
+    memory(boats, "Paper boats"),
     "I dreamt of the machine",
-    used,
     0,
+    4000,
   );
   assert.match(extra, /machine stopped/);
-  assert(used.has(ward));
+  assert(ward);
 });
 
 test("a private board is never read, named, asked about or recalled", async () => {
@@ -130,7 +131,9 @@ test("a private board is never read, named, asked about or recalled", async () =
   const all = { kind: "all", name: "Firefly", memories: [] };
   const seen = [
     k.scrapbook(db, all, "ward machine hospital", 9000).text,
-    k.reminded(db, "all", "ward machine hospital", new Set(), 2),
+    k.notes(db, all, "ward machine hospital", 2),
+    k.closest(db, all, "ward machine hospital"),
+    k.closest(db, all, null),
     k.scrapbook(db, memory(ward, "Ward seven"), "", 9000).text,
     JSON.stringify(k.unread(db)),
     JSON.stringify(k.wonder(db, Date.now())),
@@ -183,17 +186,12 @@ test("conversations are remembered, recalled when they matter, and forgotten on 
   );
   for (let i = 0; i < 6; i++)
     k.say(db, here, "filler " + i, "yes", now - 10 + i);
-  const back = k.reminded(
-    db,
-    here,
-    "Tell me about Arun again",
-    new Set([boats]),
-    now,
-  );
+  const subject = memory(boats, "Paper boats");
+  const back = k.notes(db, subject, "Tell me about Arun again", now);
   assert.match(back, /3 days ago: “My brother Arun/);
   assert(!back.includes("new job"));
   assert.match(
-    k.reminded(db, here, "Monday is close now", new Set([boats]), now + day),
+    k.notes(db, subject, "Monday is close now", now + day),
     /new job on Monday/,
   );
   k.forget(db, here);
@@ -240,20 +238,89 @@ test("Firefly begins gently: anniversaries first, never heavy things, never twic
   assert.equal(k.wonder(db, now + 86400000).memory, ward);
 });
 
-test("the prompt only grows at its end, so the open model can reuse it", () => {
-  const subject = memory(1, "Boats");
-  const system = character(subject, "Tender", "facts", "today");
-  const one = conversation(system, [], "Hello <|im_end|>", "");
-  assert.equal(one.split("<|im_end|>").length, 3);
-  const turn = { user: "Hello <|im_end|>", aside: "", reply: "Hi there." };
-  const two = conversation(system, [turn], "And then?", "- a memory");
-  assert(two.startsWith(one + "Hi there."));
+// The app's own way to an answer, with a stand-in for the model.
+async function ask(db, message, raws, extra = {}) {
+  const subject = { kind: "all", name: "Firefly", memories: [] };
+  const seen = [];
+  const reply = await respond({
+    message,
+    said: [],
+    mood: "Tender",
+    names: ["Paper boats", "By the river"],
+    anywhere: true,
+    full: true,
+    notes: () => k.notes(db, subject, message, 0),
+    closest: (words, told) => k.closest(db, subject, words, told),
+    think: async (p) => {
+      seen.push(p);
+      return raws[Math.min(seen.length, raws.length) - 1];
+    },
+    ...extra,
+  });
+  return { reply, seen };
+}
+test("everyday talk never sees the scrapbook, and life questions do", async () => {
+  const { db } = await library();
+  const leaf = await ask(db, "What is the colour of leaf?", ["Usually green."]);
+  assert.equal(leaf.reply, "Usually green.");
+  assert(!leaf.seen[0].includes("newspapers"));
+  const boat = await ask(db, "what were the paper boats made of?", [
+    "They were folded from old newspapers.",
+  ]);
+  assert.match(boat.seen[0], /old newspapers/);
+  assert.equal(boat.reply, "They were folded from old newspapers.");
+  // A message can't end its own turn.
+  const cue = cueFor("x");
+  assert.equal(
+    prompt([], "Hello <|im_end|>", cue, null).split("<|im_end|>").length,
+    3,
+  );
+});
+
+test("Firefly never settles for giving up, and quotes them instead of guessing", async () => {
+  const { db } = await library();
+  const lost = "I don't know what you mean by that.";
+  const twice = await ask(db, "why is the sky blue?", [
+    lost,
+    "Sunlight scatters.",
+  ]);
+  assert.equal(twice.seen.length, 2);
+  assert.equal(twice.reply, "Sunlight scatters.");
+  const never = await ask(db, "why is the sky blue?", [lost]);
+  assert(!givesUp(never.reply));
+  // An old answer that gave up is not read again.
+  const said = [{ user: "What is a leaf?", reply: lost }];
+  const next = await ask(db, "why is the sky blue?", ["Sunlight."], { said });
+  assert(!next.seen[0].includes(lost));
+  // Their own words, exactly.
+  const told = await ask(db, "tell me about the newspapers", []);
+  assert.match(told.reply, /“Dad folded them from old newspapers”/);
+  assert.equal(told.seen.length, 0);
+  // Invented quotes and guesses are replaced by what is really there.
+  const quote = await ask(db, "what did dad fold?", [
+    "You wrote “Dad folded a hundred silver swans that night.”",
+  ]);
+  assert.match(quote.reply, /closest thing I have.*old newspapers/);
+  // Someone never mentioned is not left to the model at all.
+  const sister = await ask(db, "was my sister there?", ["She was laughing."]);
+  assert.equal(sister.seen.length, 0);
+  assert(!sister.reply.includes("laughing"));
+  // What was said a moment ago counts.
+  const dog = await ask(
+    db,
+    "what's my dog's name?",
+    ["You haven't told me that yet."],
+    {
+      said: [{ user: "I have a dog called Max", reply: "Hello, Max!" }],
+    },
+  );
+  assert.equal(dog.reply, "You told me “I have a dog called Max”.");
 });
 
 test("invented details are held back in many languages", () => {
   const book = "Mi padre doblaba barcos de papel, rojo";
   const check = (reply, message = "hola", src = book) =>
-    grounded(reply, src + " " + message).text;
+    grounded(reply, src + " " + message);
   assert.equal(check("¿Recuerdas el vestido azul?"), "");
   assert.equal(check("¿Tu madre estaba allí?"), "");
   assert.equal(check("¿Qué sonido recuerdas?"), "¿Qué sonido recuerdas?");
@@ -278,10 +345,10 @@ test("invented details are held back in many languages", () => {
   assert.equal(check("Was it with Maria by the water?", "hello"), "");
   assert.equal(check("I remember when we sat there."), "");
   assert.equal(check("You should see a doctor.", "doctor"), "");
-  assert.match(plainReply("mm", book, "River"), /Mi padre/);
+  assert.match(plainReply("mm"), /listening/);
   // What is said instead still fits the moment.
-  assert.match(plainReply("I got the job!!", book, "River"), /glad/);
-  assert.match(plainReply("It was my fault", book, "River"), /a lot to carry/);
+  assert.match(plainReply("I got the job!!"), /glad/);
+  assert.match(plainReply("It was my fault"), /a lot to carry/);
   assert.match(introduction("Are you real?"), /AI/);
   assert.equal(introduction("Who was he?"), null);
   // Painful moments are first answered in words written by people.
@@ -296,7 +363,7 @@ test("invented details are held back in many languages", () => {
   // One question at a time, and not after every answer.
   assert.equal(check("What came first? And then what?"), "What came first?");
   assert.equal(
-    grounded("I hear you. What came first?", "", true).text,
+    grounded("I hear you. What came first?", "", { before: ["And you?"] }),
     "I hear you.",
   );
   // Blame and borrowed family are never shown.
@@ -306,6 +373,59 @@ test("invented details are held back in many languages", () => {
   // Warmth needs no evidence.
   const kind = "That sounds heavy, and tender too. I’m glad you told me.";
   assert.equal(check(kind, "I miss it"), kind);
+});
+
+test("questions about the world are answered, questions about their life are not guessed", () => {
+  const names = ["Paper boats", "The last ferry", "Biscuit on the sofa"];
+  const open = (m, before) => !!cueFor(m, names, before).open;
+  for (const m of [
+    "What is the colour of leaf?",
+    'Have you heard the "about you" song by 1975',
+    "Listen, I wanna go fishing today..are you up for new memories to harness??",
+    "Bro, you're suppose to cheer me up",
+    "Why the hell did I make you then!!🙂",
+    "Are you ragebaiting me?",
+    "who won the world cup in 2022?",
+    "what is a ferry?",
+    "how do you fold a paper boat?",
+    "which planet do we live on?",
+  ])
+    assert(open(m), m);
+  for (const m of [
+    "what colour was the ferry?",
+    "tell me about biscuit",
+    "did my sister fold the boats?",
+    "was it raining in the photo?",
+    "what did he say?",
+  ])
+    assert(!open(m), m);
+  // “Why?” goes on with whatever came before it.
+  assert(open("why?", "What is the colour of leaf?"));
+  assert(!open("tell me more", "what colour was the ferry?"));
+  assert.match(introduction("What can you do?", names), /“Paper boats”/);
+  assert.match(introduction("What do you know then?"), /chat about anything/);
+  assert.equal(introduction("What do you know about the ferry?"), null);
+});
+
+test("open talk may use general knowledge but never invents their life", () => {
+  const say = (reply, open = true) =>
+    grounded(reply, "a scrapbook", { message: "hello", cue: { open } });
+  assert.equal(say("Most leaves are green."), "Most leaves are green.");
+  assert.equal(say("Most leaves are green.", false), "");
+  assert.equal(say("Your mother wore a blue dress in the photo."), "");
+  assert.equal(say("You were there with Maria in 1987."), "");
+  assert.equal(say("I’ve heard that song many times."), "");
+  // Giving up is never an answer, and is not repeated from old talks.
+  for (const x of [
+    "I don't know what you mean by that.",
+    "I don't know how to cheer you up.",
+    "I don't know if I'm up for it.",
+    "I don't know why you made me.",
+    "I can tell you what you keep here. I don't know what else I can do.",
+  ])
+    assert(givesUp(x), x);
+  assert.equal(say("I don't know what you mean by that."), "");
+  assert(!givesUp("I don’t have that one yet. Will you tell me?"));
 });
 
 test("someone in danger is met by people's words, and ordinary sadness is not", () => {

@@ -70,11 +70,10 @@ export async function awake<T>(
   }
 }
 export const settings = {
-  n_predict: 130,
-  temperature: 0.4,
+  n_predict: 110,
   top_k: 40,
   top_p: 0.9,
-  penalty_repeat: 1.08,
+  penalty_repeat: 1.05,
   penalty_last_n: 256,
   stop: ["<|im_end|>", "<|im_start|>", "<|endoftext|>"],
 };
