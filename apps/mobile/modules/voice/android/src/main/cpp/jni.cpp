@@ -1,4 +1,5 @@
 #include "ear.h"
+#include "mel.h"
 #include "mouth.h"
 #include "words.h"
 
@@ -56,6 +57,17 @@ VOICE(jint, hear)(JNIEnv * e, jobject, jlong ear, jshortArray pcm) {
     int16_t b[Ear::frame];
     e->GetShortArrayRegion(pcm, 0, Ear::frame, b);
     return ((Ear *) ear)->hear(b);
+}
+VOICE(jint, still)(JNIEnv *, jobject, jlong ear) { return ((Ear *) ear)->still(); }
+VOICE(jfloatArray, mel)(JNIEnv * e, jobject, jshortArray pcm) {
+    static const Mel mel;
+    std::vector<int16_t> s((size_t) e->GetArrayLength(pcm));
+    e->GetShortArrayRegion(pcm, 0, (jsize) s.size(), s.data());
+    int frames;
+    const auto v = mel.of(s.data(), s.size(), frames);
+    jfloatArray a = e->NewFloatArray((jsize) v.size());
+    e->SetFloatArrayRegion(a, 0, (jsize) v.size(), v.data());
+    return a;
 }
 VOICE(jdouble, level)(JNIEnv *, jobject, jlong ear) { return ((Ear *) ear)->level(); }
 VOICE(jshortArray, heard)(JNIEnv * e, jobject, jlong ear) {

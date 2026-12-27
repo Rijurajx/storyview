@@ -88,3 +88,9 @@ On top of 0b7717c, uncommitted. dialogue.ts, knowledge.ts, concepts.ts, mind.ts,
 On top of 5ec3f10, uncommitted. New: apps/mobile/modules/voice, Talk.tsx, voice.ts, saying.ts, bangla.ts, banglish.ts, tests/bangla.test.mjs. Changed: dialogue.ts, Firefly.tsx, LocalAI.tsx, mind.ts, understand.ts, ReadMedia.tsx, useReading.ts, icons.tsx, screens/FireflyModels.tsx. The module is native, so run prebuild and Gradle again. Test release builds: both crashes found here were invisible in type checks and unit tests. See D44–D50 and the last section of QA.md.
 
 **Next, in order.** 1. The user’s phone: download the three packs in the app, then time a Bengali turn and watch heat and memory. 2. A Bengali speaker from Kolkata listens, and reads the written lines in bangla.ts. 3. Earphones, Bluetooth, a call during talk. 4. iOS.
+
+### Speed, smoothness and Bengali listening · 28 December 2026 · Claude
+
+On top of f689eb1, uncommitted. New: MindModule.kt, Bangla.kt, Cores.kt, mel.h and assets/bangla-pieces.txt in modules/voice, and turns.ts. Changed: mind.ts, Firefly.tsx, Talk.tsx, LocalAI.tsx, understand.ts, voice.ts, bangla.ts, dialogue.ts, ear.h, VoiceModule.kt and jni.cpp. Two Gradle dependencies were added (LiteRT-LM, ONNX Runtime), so the first build needs the network. Build the APK to share with `-Pexpo.useLegacyPackaging=true` (105 MB, against 232 MB). See D51–D57, “Speed” in ARCHITECTURE.md and the last section of QA.md.
+
+**Next, in order.** 1. The user’s phone: download both replaced packs, then read `adb logcat -s Firefly`, which gives the time to the first word, the pace and gpu or cpu, never any words. 2. Voice mode there with the real voice. If it stutters, look at the thread shares in Cores.kt and VoiceModule.kt. 3. If the graphics chip makes the screen stutter, raise SLOW in MindModule.kt or prefer the cores. 4. A native listener.

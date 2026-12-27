@@ -62,8 +62,10 @@ Never bundled, downloaded on request, pinned by revision and SHA-256 in LocalAI.
 
 | File | Source | Bytes | Licence |
 | --- | --- | --- | --- |
-| gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf | unsloth/gemma-4-E2B-it-qat-GGUF @ 66a399f6 | 2620370976 | Apache 2.0 |
-| ggml-bengaliai-whisper-medium-q5_0.bin | winshades/bengaliai-whisper-medium-ggml @ 11cf5cbd | 539257671 | Apache 2.0, original by Erdene-Ochir Tuguldur |
+| ~~gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf~~ (replaced 28 December, still opens if present) | unsloth/gemma-4-E2B-it-qat-GGUF @ 66a399f6 | 2620370976 | Apache 2.0 |
+| gemma-4-E2B-it.litertlm, kept as model-wide.litertlm | litert-community/gemma-4-E2B-it-litert-lm @ c6a1202a | 2481831936 | Apache 2.0 |
+| ~~ggml-bengaliai-whisper-medium-q5_0.bin~~ (replaced 28 December) | winshades/bengaliai-whisper-medium-ggml @ 11cf5cbd | 539257671 | Apache 2.0, original by Erdene-Ochir Tuguldur |
+| model.int8.onnx, kept as model-ears-bangla.onnx | OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-bn-onnx @ 46053d8f | 137677313 | MIT, original [IndicConformer](https://huggingface.co/ai4bharat/indicconformer_stt_bn_hybrid_ctc_rnnt_large) by AI4Bharat |
 | backbone-ptq.gguf | Zyphra/ZONOS3-Mini @ 8843977b | 663150624 | Apache 2.0 |
 | zac-keep2.gguf | same | 452325440 | Apache 2.0 |
 | steer.gguf | same | 204960 | Apache 2.0 |
@@ -71,3 +73,5 @@ Never bundled, downloaded on request, pinned by revision and SHA-256 in LocalAI.
 **The voice.** The 192 numbers in firefly.cpp were measured from speech made by the [SYSPIN Bengali female model](https://huggingface.co/codebucketsolutions/bolo-syspin-bengali-female) @ c344ee11 (MIT), trained on the SYSPIN recordings by SPIRE Lab, Indian Institute of Science, Bengaluru (CC BY 4.0). The credit is shown on the models page and must stay there. No recording is in the repo.
 
 **Code in modules/voice.** ggml (MIT, Zyphra fork a05c9922), ZONOS3 decoder (MIT, 9d9dfaae, with changes for phone speed) and whisper.cpp from whisper.rn 0.7.4 (MIT). Texts are in android/src/main/cpp/licenses. Include them before any release.
+
+**Added 28 December 2026.** assets/bangla-pieces.txt is the vocab.txt that comes with the IndicConformer export (MIT). Gradle fetches ONNX Runtime 1.32.0 (MIT, Microsoft) and LiteRT-LM 0.21.0 (Apache 2.0, Google). LiteRT-LM carries its licence and third-party notices in its package. ONNX Runtime does not, so add [its licence](https://github.com/microsoft/onnxruntime/blob/v1.32.0/LICENSE) before any release. Accuracy was measured on the Bengali part of [Google FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0), which is not in the repo.

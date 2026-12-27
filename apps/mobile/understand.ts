@@ -13,53 +13,59 @@ import {
 import { keepReading, unread, type Unread } from "./knowledge";
 import { photo } from "./library";
 import { awake, settings } from "./mind";
+import { cores, hearsBangla, voice } from "./voice";
 import type { DB } from "./store";
+import type { WhisperContext } from "../../node_modules/whisper.rn/lib/typescript/index";
 
 // Speech to text, two minutes at a time, up to twenty minutes.
 // What the general model takes Bengali for. It cannot write it down, so the
-// Bengali one listens again.
+// Bengali ears listen again.
 const nearBangla = /^(bn|as|ne|pa|or|sa|mr|gu)$/;
 async function hear(chunks: AsyncIterable<string>, job: Job, bangla = false) {
-  const { initWhisper } =
-    require("whisper.rn/index") as typeof import("../../node_modules/whisper.rn/lib/typescript/index");
-  const open = () =>
-    initWhisper({
-      filePath: model(inBangla ? "bangla" : "ears").uri,
+  let inBangla = hearsBangla() && (bangla || !ready("ears"));
+  let whisper: WhisperContext | null = null;
+  const said: string[] = [];
+  const write = async (pcm: string) => {
+    job.stop = () => void voice!.stopUnderstanding().catch(() => {});
+    const text = await voice!.writeBangla(model("bangla").uri, pcm);
+    job.stop = undefined;
+    job.check();
+    return text;
+  };
+  const listen = async (pcm: string) => {
+    const { initWhisper } =
+      require("whisper.rn/index") as typeof import("../../node_modules/whisper.rn/lib/typescript/index");
+    const open = (whisper ??= await initWhisper({
+      filePath: model("ears").uri,
       useGpu: false,
       useCoreMLIos: false,
+    }));
+    const task = open.transcribeData(pcm, {
+      language: "auto",
+      maxThreads: cores(),
     });
-  let inBangla = ready("bangla") && (bangla || !ready("ears"));
-  let whisper = await open();
-  const said: string[] = [];
+    job.stop = () => void task.stop().catch(() => {});
+    const result = await task.promise;
+    job.stop = undefined;
+    job.check();
+    if (result.isAborted) throw Error("Stopped");
+    if (!nearBangla.test(result.language) || !hearsBangla())
+      return result.result;
+    inBangla = true;
+    whisper = null;
+    await open.release();
+    return write(pcm);
+  };
   try {
     for await (const pcm of chunks) {
       job.check();
-      const listen = async () => {
-        const task = whisper.transcribeData(pcm, {
-          language: inBangla ? "bn" : "auto",
-          maxThreads: 4,
-        });
-        job.stop = () => void task.stop().catch(() => {});
-        const result = await task.promise;
-        job.stop = undefined;
-        job.check();
-        return result;
-      };
-      let result = await listen();
-      if (!inBangla && nearBangla.test(result.language) && ready("bangla")) {
-        inBangla = true;
-        await whisper.release();
-        whisper = await open();
-        result = await listen();
-      }
-      if (result.isAborted) throw Error("Stopped");
-      const words = heardWords(result.result);
+      const words = heardWords(await (inBangla ? write(pcm) : listen(pcm)));
       if (words) said.push(words);
     }
     return said.join(" ");
   } finally {
     job.stop = undefined;
-    await whisper.release();
+    await (whisper as WhisperContext | null)?.release();
   }
 }
 async function* pieces(uri: string, most: number) {
@@ -211,7 +217,7 @@ const whole = (raw: string) => {
 };
 export const canRead = (kind: string) =>
   kind === "voice"
-    ? ready("ears") || ready("bangla")
+    ? ready("ears") || hearsBangla()
     : kind === "audio"
       ? true
       : !!sightReady();

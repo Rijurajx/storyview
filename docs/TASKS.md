@@ -42,3 +42,6 @@ Implemented reviewed drafts, optional downloads and file installs, local CPU dia
 
 ### Voice mode and Bengali · Claude · 27 December 2026
 10: requested by the user. Built and passing on an emulator, see D44–D50 and the matching section in QA.md. Partial until tried on a real phone and heard by Bengali speakers. Remaining: earphone interruption, in-app download of the new packs, iOS.
+
+### Speed, smoothness and Bengali listening · Claude · 28 December 2026
+10: requested by the user. New engine, reading ahead, quieter threads and new Bengali ears are built and pass on an emulator, see D51–D57 and QA.md. Partial until timed on the user’s mid-range phone.

@@ -16,7 +16,6 @@ import android.net.Uri
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 import kotlin.math.max
@@ -24,11 +23,15 @@ import kotlin.math.max
 /** Firefly's voice and its hearing for a spoken conversation. Sound never leaves this process, and none is saved. */
 class VoiceModule : Module() {
   // One at a time: opening, speaking and closing all touch the same engine.
-  private val work = Executors.newSingleThreadExecutor()
-  private val hearing = Executors.newSingleThreadExecutor()
+  private val work = Cores.worker("firefly-words")
+  private val hearing = Cores.worker("firefly-hearing")
   @Volatile private var mouth = 0L
   private var ears = 0L
-  private var earsPath = ""
+  private var bangla: Bangla? = null
+  @Volatile private var earsPath = ""
+  @Volatile private var deaf = false
+  // What it made of the words so far, begun while waiting to be sure they were the last.
+  @Volatile private var early: Early? = null
   @Volatile private var heard = ShortArray(0)
   @Volatile private var saying: Speech? = null
   @Volatile private var listening: Listener? = null
@@ -41,7 +44,7 @@ class VoiceModule : Module() {
       work.execute {
         if (mouth == 0L) runCatching {
           // Making words and making sound run side by side, so each gets half of the quick cores.
-          mouth = Engine.open(path(words), path(sound), path(steer), if (Runtime.getRuntime().availableProcessors() >= 8) 2 else 1)
+          mouth = Engine.open(path(words), path(sound), path(steer), (Cores.quick / 2).coerceAtLeast(1))
         }
         promise.resolve(mouth != 0L)
       }
@@ -77,32 +80,51 @@ class VoiceModule : Module() {
     AsyncFunction("openEars") { model: String, promise: Promise ->
       hearing.execute {
         if (earsPath != model) {
-          Engine.earsClose(ears)
-          ears = 0
-          earsPath = ""
-          runCatching { ears = Engine.earsOpen(path(model), 4) }
-          if (ears != 0L) earsPath = model
+          shutEars()
+          runCatching {
+            if (model.endsWith(".onnx")) bangla = open(model) else ears = Engine.earsOpen(path(model), Cores.quick)
+          }
+          if (ears != 0L || bangla != null) earsPath = model
         }
-        promise.resolve(ears != 0L)
+        promise.resolve(earsPath == model)
       }
     }
     AsyncFunction("closeEars") { promise: Promise ->
-      Engine.earsStop(true)
+      deafen(true)
       hearing.execute { shutEars(); promise.resolve(null) }
     }
     // The words in what listen() last heard.
     AsyncFunction("understand") { language: String, promise: Promise ->
-      Engine.earsStop(false)
+      deafen(false)
       hearing.execute {
         val sound = heard
+        val known = early
+        early = null
         promise.resolve(
-          if (ears == 0L || sound.isEmpty()) ""
-          else runCatching { String(Engine.understand(ears, sound, language), Charsets.UTF_8).trim() }.getOrDefault("")
+          if (sound.isEmpty()) ""
+          else runCatching {
+            bangla?.let { if (known != null && known.of == sound.size) known.words else it.words(sound) { deaf } }
+              ?: if (ears == 0L) "" else String(Engine.understand(ears, sound, language), Charsets.UTF_8).trim()
+          }.getOrDefault("")
         )
         heard = ShortArray(0)
       }
     }
-    AsyncFunction("stopUnderstanding") { Engine.earsStop(true) }
+    AsyncFunction("stopUnderstanding") { deafen(true) }
+    // Writes down spoken Bengali from 16 kHz sound, as Base64 of 16-bit samples.
+    AsyncFunction("writeBangla") { model: String, pcm: String, promise: Promise ->
+      deafen(false)
+      hearing.execute {
+        runCatching {
+          val bytes = java.nio.ByteBuffer.wrap(android.util.Base64.decode(pcm, android.util.Base64.DEFAULT)).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+          val sound = ShortArray(bytes.remaining()).also { bytes.get(it) }
+          val mine = if (earsPath == model) null else open(model)
+          try { (mine ?: bangla!!).words(sound) { deaf } } finally { mine?.close() }
+        }.onSuccess { promise.resolve(it) }.onFailure { promise.reject("ears", "The words could not be written down", it) }
+      }
+    }
+    // How many of the phone's cores are quick ones.
+    Function("cores") { Cores.quick }
     // Waits for someone to speak, and answers with how many seconds they spoke for, or 0 if nobody did.
     // With `over`, it listens while Firefly speaks, and Firefly stops when it is clearly spoken to.
     AsyncFunction("listen") { over: Boolean, promise: Promise ->
@@ -117,7 +139,7 @@ class VoiceModule : Module() {
     OnActivityEntersBackground { hush(); listening?.stop(); listening = null }
     OnDestroy {
       hush(); listening?.stop()
-      Engine.earsStop(true)
+      deafen(true)
       hearing.execute { shutEars() }
       hearing.shutdown()
       work.execute { val old = mouth; mouth = 0; if (old != 0L) Engine.close(old) }
@@ -126,7 +148,16 @@ class VoiceModule : Module() {
   }
 
   private fun path(uri: String) = requireNotNull(Uri.parse(uri).path)
-  private fun shutEars() { Engine.earsClose(ears); ears = 0; earsPath = "" }
+  private fun open(model: String) = Bangla(requireNotNull(appContext.reactContext), path(model), Cores.quick)
+  private fun deafen(on: Boolean) { deaf = on; Engine.earsStop(on) }
+  private fun shutEars() {
+    if (ears != 0L) Engine.earsClose(ears)
+    bangla?.close()
+    ears = 0
+    bangla = null
+    early = null
+    earsPath = ""
+  }
   private fun earphones(): Boolean {
     val audio = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
     return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
@@ -255,6 +286,8 @@ class VoiceModule : Module() {
         val pcm = ShortArray(320)
         var talking = false
         var turn = 0
+        var guessed = 0
+        early = null
         while (!stopped) {
           var n = 0
           while (n < pcm.size && !stopped) {
@@ -269,9 +302,20 @@ class VoiceModule : Module() {
             if (over) { hush(); sendEvent("interrupted", emptyMap<String, Any>()) }
           }
           if (++turn % 4 == 0 && (!over || talking)) sendEvent("level", mapOf("level" to Engine.level(ear), "mine" to false))
+          // The Bengali ears are quick enough to read the words in the pause that ends a turn. If more
+          // words come, they simply read it all again.
+          val still = Engine.still(ear)
+          if (still == 0) guessed = 0
+          else if (still >= PAUSE && guessed == 0 && earsPath.endsWith(".onnx")) {
+            guessed = 1
+            val sofar = Engine.heard(ear)
+            hearing.execute { runCatching { early = bangla?.let { Early(sofar.size, it.words(sofar) { stopped }) } } }
+          }
           if (now == Engine.NOBODY) return 0.0
           if (now == Engine.DONE || (finished && talking)) {
-            heard = Engine.heard(ear)
+            val all = Engine.heard(ear)
+            // The silence after the last word says nothing, so what was read in it still holds.
+            heard = if (guessed == 1 && still >= PAUSE) all.copyOf(all.size - (still - PAUSE) * STEP) else all
             return heard.size / rate.toDouble()
           }
           if (finished) return 0.0
@@ -287,7 +331,11 @@ class VoiceModule : Module() {
     }
   }
 
+  private class Early(val of: Int, val words: String)
+
   private companion object {
+    const val PAUSE = 16
+    const val STEP = 320
     val sound: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
       .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     fun loudness(pcm: ShortArray, from: Int, n: Int): Double {

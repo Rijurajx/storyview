@@ -66,16 +66,16 @@ const files = {
     "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
   ],
   wide: [
-    "model-wide.gguf",
-    "unsloth/gemma-4-E2B-it-qat-GGUF/resolve/66a399f68ddd113b06dff02fca9523e55465d11d/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
-    2620370976,
-    "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889",
+    "model-wide.litertlm",
+    "litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm",
+    2481831936,
+    "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
   ],
   bangla: [
-    "model-ears-bangla.bin",
-    "winshades/bengaliai-whisper-medium-ggml/resolve/11cf5cbd282e0e46a761093939952f74906ddce1/ggml-bengaliai-whisper-medium-q5_0.bin",
-    539257671,
-    "2c64c7f1e2c8f2417ed1fe5b78c7238933c00a2cdc2ef33e7087a95475256605",
+    "model-ears-bangla.onnx",
+    "OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-bn-onnx/resolve/46053d8f1c1b1ed12eb1b34f3f7ccf8512fb08b1/model.int8.onnx",
+    137677313,
+    "800f1dd216bc85ebd0ab9b18f35e83d34665b61f24db382683a68616922bf753",
   ],
   voiceWords: [
     "model-voice-words.gguf",
@@ -97,6 +97,12 @@ const files = {
   ],
 } as const;
 type Asset = keyof typeof files;
+// Files from earlier versions. The new one does the same work better, so the
+// old one goes as soon as the new one is here.
+const replaced: Partial<Record<Asset, string>> = {
+  bangla: "model-ears-bangla.bin",
+  wide: "model-wide.gguf",
+};
 export type Mind = "full" | "light" | "wide";
 export type Pack = Mind | "ears" | "bangla" | "voice";
 const groups: Record<Pack, Asset[]> = {
@@ -131,7 +137,7 @@ const about: Record<Pack, [string, string]> = {
   ],
   bangla: [
     "Listening in Bengali",
-    "Understands spoken Bengali, with English words mixed in. Trained on Bengali voices.",
+    "Quick and careful with spoken Bengali, with English words mixed in. It writes everything in Bengali letters.",
   ],
   voice: [
     "Firefly’s voice",
@@ -141,16 +147,21 @@ const about: Record<Pack, [string, string]> = {
 const local = (name: string) => new File(Paths.document, "prints", name);
 export const model = (k: Asset) => local(files[k][0]);
 const has = (k: Asset) => model(k).size === files[k][2];
+// Google's engine, and whether this phone gets along with it.
+const engine = requireOptionalNativeModule<{ works: () => boolean }>("Mind");
+// The earlier, slower copy of the one that talks. It works until it is replaced.
+const slower = () => local(replaced.wide!).size === 2620370976;
+export const quickMind = () => !!engine && has("wide") && engine.works();
 export const ready = (pack: Pack) => groups[pack].every(has);
 // The one that can look at pictures, and the one that talks.
 export const sightReady = (): "full" | "light" | null =>
   ready("full") ? "full" : ready("light") ? "light" : null;
 export const mindReady = (): Mind | null =>
-  ready("wide") ? "wide" : sightReady();
+  quickMind() || slower() ? "wide" : sightReady();
 // Firefly speaks with its own voice only where the phone has the engine for it.
 const speaks = !!requireOptionalNativeModule("Voice");
 export const mindFiles = (m: Mind) => ({
-  words: model(m).uri,
+  words: m === "wide" ? local(replaced.wide!).uri : model(m).uri,
   eyes:
     m === "wide" ? null : model(m === "full" ? "fullEyes" : "lightEyes").uri,
 });
@@ -265,6 +276,8 @@ async function fetchPack(pack: Pack, job: Job) {
       if (model(key).exists) model(key).delete();
       temp.moveSync(model(key));
       before += bytes;
+      const old = replaced[key] && local(replaced[key]);
+      if (old && old.exists) old.delete();
     } catch (e) {
       if (!note.exists && temp.exists) temp.delete();
       throw e;
@@ -348,6 +361,7 @@ export function Models({
                 model(k),
                 local(files[k][0] + ".tmp"),
                 local(files[k][0] + ".resume"),
+                ...(replaced[k] ? [local(replaced[k])] : []),
               ])
                 if (f.exists) f.delete();
             refresh();
@@ -378,10 +392,9 @@ export function Models({
     : [
         best,
         best === "full" ? "light" : "full",
-        "wide",
+        ...(speaks ? (["wide"] as const) : []),
         "ears",
-        "bangla",
-        ...(speaks ? (["voice"] as const) : []),
+        ...(speaks ? (["bangla", "voice"] as const) : []),
       ];
   return (
     <>
@@ -392,6 +405,9 @@ export function Models({
       </Copy>
       {list.map((pack) => {
         const here = ready(pack);
+        const older = groups[pack].some(
+          (k) => replaced[k] && local(replaced[k]).exists,
+        );
         const waiting = groups[pack].some(
           (k) => local(files[k][0] + ".resume").exists,
         );
@@ -399,6 +415,12 @@ export function Models({
           <Card key={pack}>
             <Title size={22}>{about[pack][0]}</Title>
             <Copy>{about[pack][1]}</Copy>
+            {!here && older && (
+              <Copy style={{ color: p.ink }}>
+                You have the earlier version. This one is much quicker, and
+                takes its place.
+              </Copy>
+            )}
             {pack === best && !here && (
               <Copy style={{ color: p.ink }}>Suggested for this phone.</Copy>
             )}
@@ -424,7 +446,7 @@ export function Models({
                   press={() => void download(pack)}
                 />
               )}
-              {(here || waiting) && (
+              {(here || waiting || older) && (
                 <Bubble label="Remove" press={() => remove(pack)} />
               )}
             </Row>

@@ -436,7 +436,8 @@ export function grounded(
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^["“](.*)["”]$/, "$1")
-    .replace(/^(?:(?:oh|well|wait)[, ]+)+(?=\p{L})/iu, "")
+    // “Oh, that sounds nice” reads better without it, but “Oh no” doesn’t.
+    .replace(/^(?:(?:oh|well|wait)(?! no\b)[, ]+)+(?=\p{L})/iu, "")
     .replace(/^\p{Ll}/u, (c) => c.toUpperCase());
   const source = support.normalize("NFC");
   const known = concepts(source);

@@ -105,3 +105,19 @@ D48 · Bengali questions about kept memories go through English. Asked directly 
 D49 · Romanised Bengali is answered in Bengali letters. The voice reads those correctly, and the model’s romanised spelling is poor.
 
 D50 · Voice mode plays sound even while **Silence everything** is on, which is the default for the river and its effects. Asking to talk out loud is asking for sound. The phone’s media volume at zero is still respected, with a note on screen.
+
+### Speed, smoothness and Bengali listening · 28 December 2026
+
+D51 · Replaces the engine and file in D46. The user found replies slow and the app sometimes stuck, on a mid-range phone. The same Gemma 4 E2B now runs on Google’s LiteRT-LM, which can use the graphics chip, with weights Google made for phones. Its Bengali was compared with earlier answers from the old file: close, a little less colourful, and far from the poor 2-bit file. The old file keeps working until the new one is downloaded, then it is deleted.
+
+D52 · Everything but the newest message is read ahead of time, while the person reads, types or speaks. The Bengali prompt keeps a steady beginning so that this holds from turn to turn. This matters more than raw speed: reading, not writing, was most of the wait.
+
+D53 · The graphics chip is tried first and the quick cores second, and the quicker one is remembered. Some phones’ graphics drivers end the whole app, so each risky step is noted before it starts, and after two that never came back only the cores are used. If those fail the same way, Firefly goes back to another mind.
+
+D54 · Work uses only the quick cores, often two on a mid-range phone, and runs at a lower priority than the screen. Four or more busy threads on two quick cores made everything wait, the screen included.
+
+D55 · Replaces D47. Bengali listening is AI4Bharat’s IndicConformer: a quarter of the size, and it reads a whole turn at once instead of word by word. A soft voice is raised before it listens, and low rumble no longer counts as speech.
+
+D56 · The pause that ends a turn was not shortened. On 402 recordings, whole turns fell from 94% to 88% at 0.8 s and 69% at 0.56 s, and being cut off is worse than a short wait. The words are read during that pause instead.
+
+D57 · In general chat, Firefly no longer looks at new photos before answering. A button offers to look at them. Beside a memory it still looks first.

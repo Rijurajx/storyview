@@ -25,6 +25,8 @@ type Voice = {
   closeEars: () => Promise<void>;
   understand: (language: string) => Promise<string>;
   stopUnderstanding: () => Promise<void>;
+  writeBangla: (model: string, pcm: string) => Promise<string>;
+  cores: () => number;
   listen: (over: boolean) => Promise<number>;
   stopListening: () => Promise<void>;
   finish: () => Promise<void>;
@@ -35,6 +37,11 @@ type Voice = {
 };
 // Firefly's own voice. Android only: there is no module for it on an iPhone yet.
 export const voice = requireOptionalNativeModule<Voice>("Voice");
+// The Bengali ears run in the same place as the voice.
+export const hearsBangla = () => !!voice && ready("bangla");
+// Work is shared between the quick cores only. Many phones have just two, and a
+// slow one holds up all the others.
+export const cores = () => voice?.cores() ?? 4;
 export const canSay = () => !!voice && ready("voice");
 
 // Like the model that thinks, it stays open while it is used and closes after.

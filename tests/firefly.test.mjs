@@ -567,3 +567,15 @@ test("Firefly's first words are always something that was really kept", async ()
   );
   assert(photo);
 });
+
+test("a sigh at the start keeps its meaning", () => {
+  const cue = { open: true };
+  assert.equal(
+    grounded("Oh no, a rude boss is the worst!", "", { cue }),
+    "Oh no, a rude boss is the worst!",
+  );
+  assert.equal(
+    grounded("Oh, well, that sounds lovely.", "", { cue }),
+    "That sounds lovely.",
+  );
+});

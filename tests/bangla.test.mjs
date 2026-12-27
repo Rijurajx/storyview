@@ -7,6 +7,9 @@ import {
   inBangla,
   isBangla,
   noBangla,
+  promptBangla,
+  recent,
+  startBangla,
 } from "../apps/mobile/bangla.ts";
 import {
   care,
@@ -22,6 +25,8 @@ import {
   feeling,
   pieces,
 } from "../apps/mobile/saying.ts";
+import { isWord } from "../apps/mobile/hearing.ts";
+import { turnsOf } from "../apps/mobile/turns.ts";
 
 const asked = (message, more = {}) => ({
   message,
@@ -224,4 +229,45 @@ test("a reply is spoken in breaths, never as a lone word, and with fitting feeli
   );
   assert.ok(feeling("আমি তোমার সঙ্গে আছি। কোনো তাড়া নেই।")["emotions.sad"]);
   assert.equal(feeling("বাহ, দারুণ তো!", "Playful")["mood.valence"], 2);
+});
+
+test("what was read ahead of time is exactly how the next prompt begins", () => {
+  const said = [
+    { user: "ajke khub brishti", reply: "খিচুড়ি হবে নাকি?" },
+    { user: null, reply: "আজ কেমন আছো?" },
+    { user: "হ্যাঁ, মা রাঁধছে", reply: "দারুণ! গন্ধেই খিদে পেয়ে যায়।" },
+  ];
+  const start = startBangla({ said, mood: "Tender" });
+  const whole = promptBangla({ said, mood: "Tender", message: "তুমিও খাবে?" });
+  assert.ok(whole.startsWith(start));
+  const read = turnsOf(start);
+  const turns = turnsOf(whole);
+  assert.deepEqual(turns.slice(0, -1), read);
+  assert.deepEqual(turns.at(-1), ["user", "তুমিও খাবে?"]);
+  assert.equal(read[0][0], "system");
+  // After the answer, the next beginning is the same turns and that answer.
+  assert.deepEqual(
+    turnsOf(
+      startBangla({
+        said: [...said, { user: "তুমিও খাবে?", reply: "আমি তো শুধু গল্প খাই!" }],
+        mood: "Tender",
+      }),
+    ),
+    [...turns, ["assistant", "আমি তো শুধু গল্প খাই!"]],
+  );
+});
+
+test("older turns are let go of four at a time", () => {
+  const kept = (n) => recent([...Array(n).keys()]);
+  assert.deepEqual(
+    [0, 3, 6, 7, 10, 11].map((n) => kept(n).length),
+    [0, 3, 6, 3, 6, 3],
+  );
+  for (let n = 1; n < 30; n++) assert.equal(kept(n).at(-1), n - 1);
+});
+
+test("a stray letter is not a turn, but the shortest answers are", () => {
+  for (const word of ["না", "কী", "হ্যাঁ", "মা", "no"])
+    assert.ok(isWord(word), word);
+  for (const noise of ["", "হ", "আ", " . "]) assert.ok(!isWord(noise), noise);
 });

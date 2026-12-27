@@ -163,3 +163,39 @@ The user's own ten messages were replayed on both pinned models, first with the 
 **Known limits.** About 4 GB of memory in use while talking. English words in Bengali speech are written in Bengali letters. Bengali transcripts have no punctuation. Long or noisy turns are heard less well. The reply check in Bengali compares numbers, not every meaning.
 
 **Not tested.** A real phone (speed, heat, memory), a real microphone in a room, earphones and Bluetooth, a phone call during talk, whether it sounds natural and like Kolkata to a Bengali listener, a native speaker’s reading of the written lines, the in-app download of the new packs, the older Qwen packs in this build, TalkBack, and iOS, which has no voice mode.
+
+## Speed, smoothness and Bengali listening · 28 December 2026 · Claude
+
+`npm run check` clean, `npm test` 51/51. Android 14 AOSP emulator, 8 GB, 6 cores, release build, on an M5 Mac. The new Gemma and IndicConformer files were copied in after checking their size and SHA-256. **The earlier models were not on this computer, so nothing here is a measured before and after of the whole app.**
+
+**Bengali listening, on Google FLEURS (Bengali, read aloud, real speakers)**
+
+| Test | Wrong letters |
+| --- | --- |
+| 120 recordings as they are | 5.2% (19.2% of words, spelling variants and spacing included) |
+| 60 others, through the old turn detector: normal, soft, very soft, street noise | 15.1, 14.0, 19.4, 47.0% |
+| The same 60, through the new one | 8.4, 7.5, 8.4, 7.6% |
+
+The 60 were not used while tuning. The old detector missed 3 very soft and 22 street recordings completely. The new one missed none. The listening model and the levelling are the new ones in both rows, so this shows the detector only. FLEURS is read speech; talk between friends will be harder.
+
+**Replies, on the Mac with 2 threads, a Bengali talk of four turns.** First word 1.2 to 3.8 s when everything had to be read, 0.1 to 0.35 s when it was read ahead. Peak memory 1.2 GB. The higher figures were taken while a build was running.
+
+**Passed on the emulator**
+- The model opened while the chat opened, before anything was typed. Its graphics chip has no OpenCL: that was noticed, noted, and the cores took over by themselves.
+- Typed romanised Bengali: whole answer 0.9 to 1.2 s after Send. English the same. A phone will take several times longer.
+- Memory with the chat open: 1.7 GB. After leaving the app: 0.3 GB, because the model is closed.
+- The models page when only the earlier file is present: it says so, and offers the new one.
+- Dictation: a recorded Bengali sentence played into the microphone was written down correctly, English words included.
+- Voice mode with placeholder voice files, so it listened and answered but could not speak: two Bengali sentences, one very soft, understood with at most one letter wrong or missing per word. The whole written answer was there about 1 s after the recording ended.
+
+**Found and fixed by this run.** “Oh no, a rude boss…” lost its “Oh”. The first Bengali message in an English chat was not read ahead. In general chat nothing looked at new photos any more, so a button now offers it.
+
+A short noise after a sentence became a turn of its own (“হ”) and got an answer. Very short sounds and single letters no longer count.
+
+**Noise alone, two minutes each.** Quiet room, fan and knocks: no false turns. Swelling street noise: 11, up from 6 with the old detector, but none became words. After three such turns the microphone goes off.
+
+**Emulator only.** On an M5 Mac the emulator claims SVE2 without SVE, and LiteRT-LM crashed on it with an illegal instruction. Tests hid that claim from the app with a small preloaded library. The app also now gives up on this engine after two crashes in a row.
+
+**Not tested.** A real phone, so real speed, the graphics chip, heat, memory and smoothness are unknown. The real voice speaking in this build. An old Gemma file beside the new engine, the Qwen sizes and photos, the in-app download and the replacement of old files, and a Bengali speaker’s opinion.
+
+Shared build: downloads/Storyview.apk, 104,877,692 bytes, SHA-256 a4e22684e1ca4f3a1201a51b249a4c9963fdd36c90e1aaeca568b34e3abe9290, debug-signed. Not in the repo.

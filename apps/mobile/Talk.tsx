@@ -16,12 +16,12 @@ import { Bubble, Chip, Copy, Row, Title, sheet, useLook } from "./kit";
 import { Icon } from "./icons";
 import { Models, mindReady, model, ready, type Pack } from "./LocalAI";
 import { Page, useGuard, useHere } from "./nav";
-import { heardWords } from "./hearing";
-import { awake, settings as sampling } from "./mind";
+import { heardWords, isWord } from "./hearing";
+import { prepare } from "./mind";
 import { feeling, pieces } from "./saying";
 import { holdVoice, roomy, voice } from "./voice";
-import { promptBangla } from "./bangla";
-import { forGemma, inDanger, type Exchange, type Mood } from "./dialogue";
+import { startBangla } from "./bangla";
+import { inDanger, type Exchange, type Mood } from "./dialogue";
 import type { DB } from "./store";
 
 // A conversation out loud. It listens, thinks, answers and listens again until
@@ -112,8 +112,10 @@ export function Talk({
     const { code, pack } = tongues[chosen.current];
     if (!(await mouth.openEars(model(pack).uri))) throw Error("Ears");
     const text = live() ? await mouth.understand(code) : "";
-    if (!roomy()) void mouth.closeEars().catch(() => {});
-    return heardWords(text) ?? "";
+    // The Bengali ears are small enough to keep.
+    if (pack !== "bangla" && !roomy()) void mouth.closeEars().catch(() => {});
+    const words = heardWords(text) ?? "";
+    return isWord(words) ? words : "";
   }
   // Says a reply, starting before all of it is thought of. Answers whether
   // someone spoke over it, in which case their words are already waiting.
@@ -181,6 +183,13 @@ export function Talk({
       if (!interrupted) await mouth.stopListening().catch(() => {});
     }
   }
+  // Reads the conversation so far while they talk.
+  const getReady = () =>
+    prepare(
+      mindReady() === "wide" && chosen.current === "bangla"
+        ? startBangla({ said: said(), mood })
+        : null,
+    );
   async function converse() {
     const mine = ++now.current;
     const live = () => now.current === mine;
@@ -190,6 +199,7 @@ export function Talk({
       while (live()) {
         if (!waiting) {
           setStage("listening");
+          void getReady();
           const seconds = await mouth.listen(false);
           if (!live()) return;
           if (!seconds) {
@@ -199,15 +209,17 @@ export function Talk({
           }
         }
         waiting = false;
-        silent = 0;
         setNote("");
         setStage("understanding");
         const text = await understood(live);
         if (!live()) return;
         if (!text) {
+          // Only noise, again and again. The microphone goes off here too.
+          if (++silent > 2) return rest();
           setNote("I didn’t catch that. Say it once more?");
           continue;
         }
+        silent = 0;
         setHeard(text);
         setReply("");
         setCaring(false);
@@ -269,25 +281,12 @@ export function Talk({
       }
       // The voice, the ears and the mind wake together, and the mind reads its
       // first page now, so the first answer isn’t the slowest one.
-      const mind = mindReady();
       const [opened] = await Promise.all([
         hold.opened,
         mouth
           .openEars(model(tongues[chosen.current].pack).uri)
           .catch(() => false),
-        mind
-          ? awake({ check() {}, status() {} }, false, async (ctx) =>
-              mind === "wide" && chosen.current === "bangla"
-                ? void (await ctx.completion({
-                    ...sampling,
-                    n_predict: 1,
-                    prompt: forGemma(
-                      promptBangla({ said: said(), message: "হুম", mood }),
-                    ),
-                  }))
-                : undefined,
-            ).catch(() => {})
-          : null,
+        getReady(),
       ]);
       if (gone) return;
       if (!opened)

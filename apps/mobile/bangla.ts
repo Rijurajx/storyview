@@ -136,6 +136,10 @@ const examples: [string, string][] = [
 ];
 const untold = "এটা তো তুমি আমাকে এখনও বলোনি। বলবে?";
 const clean = (s: string, n: number) => s.slice(0, n).replace(/[<>]/g, "");
+// The last three to six turns. Letting go of four at a time, and not one each
+// time, means the model has nearly always read all but the newest already.
+export const recent = <T>(turns: T[]) =>
+  turns.slice(4 * Math.max(0, Math.ceil((turns.length - 6) / 4)));
 export function promptBangla({
   said,
   message,
@@ -149,18 +153,20 @@ export function promptBangla({
     "<|im_end|>\n" +
     [
       ...examples,
-      ...said
-        .filter((t) => t.user)
-        .slice(-3)
-        .map(
-          (t) => [toBangla(t.user!), clean(t.reply, 300)] as [string, string],
-        ),
+      ...recent(said.filter((t) => t.user)).map(
+        (t) => [toBangla(t.user!), clean(t.reply, 300)] as [string, string],
+      ),
     ]
       .map(([u, r]) => turn(u, r) + "<|im_end|>\n")
       .join("") +
     turn(message)
   );
 }
+// Everything before their next words, for the model to read ahead of time.
+export const startBangla = (a: Pick<Asked, "said" | "mood">) => {
+  const whole = promptBangla({ ...a, message: "" });
+  return whole.slice(0, whole.lastIndexOf("<|im_start|>user\n"));
+};
 
 // Things the model says that aren't true of Firefly, or aren't Bengali.
 const maker =
@@ -306,5 +312,5 @@ export async function respondBangla(
         check,
       ),
     );
-  return (await ask(said, 0.5)) || (await ask([], 0.7)) || rest();
+  return (await ask(said, 0.4)) || (await ask([], 0.7)) || rest();
 }

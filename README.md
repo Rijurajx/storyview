@@ -45,7 +45,7 @@ export PATH="$ANDROID_HOME/platform-tools:$PATH"
 cd apps/mobile
 EXPO_NO_TELEMETRY=1 CI=1 npx expo prebuild --platform android --no-install
 cd android
-./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=3
+./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -Pexpo.useLegacyPackaging=true --max-workers=3
 adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell am start -n local.storyview.dev/.MainActivity
 ```
@@ -101,13 +101,13 @@ Use a native build. The local module in apps/mobile/modules/keepsake must stay i
 
 1. Open **Settings → Models & what it has seen**. Choose **Firefly, full** (1.9 GB, for phones with 6 GB of memory or more) or **Firefly, light** (679 MB). **Listening** (190 MB) turns voice into text. The app suggests a size for the phone. Downloads come from Hugging Face, can pause and resume, and are checked against a pinned SHA-256. Removal is on the same page.
 2. To install offline, copy the exact files listed in [ASSETS.md](docs/ASSETS.md) to the phone and choose **Add model files from this phone**.
-3. Talk from a memory (**Sit with this memory**), a board (**⋯ → Talk about this board**), a place, a song, or **Talk with Firefly** on Boards. It looks at anything new first. **Look at all now** on the models page does everything at once.
+3. Talk from a memory (**Sit with this memory**), a board (**⋯ → Talk about this board**), a place, a song, or **Talk with Firefly** on Boards. Beside a memory it looks at anything new first. Elsewhere it answers at once and offers **Look at what’s new**. **Look at all now** on the models page does everything at once.
 4. **⋯ → What Firefly knows here** shows the pages it looks at. It reads them only when a message is about your own life. Everyday chat is answered without the scrapbook. Open an attachment's details to correct what it saw or heard. **Keep it from Firefly** on a board makes that board private.
 5. Conversations are kept on the phone until you choose **Forget**. They are not in backups. Firefly can be wrong, and says it is an AI. The light size is weakest on facts, languages other than English, and long talks.
 
 ### Talking out loud, in Bengali and English (Android)
 
-Voice mode needs three downloads from the same page: **Firefly’s voice** (1.1 GB), a mind, and ears. For Bengali choose **Firefly, Bengali and English** (2.6 GB) and **Listening in Bengali** (539 MB). For English alone, any mind and **Listening** will do. A phone with 8 GB of memory is advised.
+Voice mode needs three downloads from the same page: **Firefly’s voice** (1.1 GB), a mind, and ears. For Bengali choose **Firefly, Bengali and English** (2.5 GB) and **Listening in Bengali** (138 MB). For English alone, any mind and **Listening** will do. A phone with 8 GB of memory is advised. If you had these from a version before 28 December 2026, download both again: the new ones are quicker and take the place of the old.
 
 Tap the round wave button beside the message box. Firefly listens, answers aloud, and listens again until you press **End**. Tap the circle to interrupt, or simply speak if you wear earphones. Choose **বাংলা + English**, **English** or **Other** at the bottom. The microphone goes off after a long silence and when you leave the app. No sound is saved, but the words join the conversation. Typed Bengali works in Bengali letters and in English letters (“ami khub klanto”), and is answered in Bengali letters.
 

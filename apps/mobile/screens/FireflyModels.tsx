@@ -58,7 +58,7 @@ export function FireflyModels() {
         Firefly’s voice is made by ZONOS3-Mini, from Zyphra. How it sounds was
         shaped by the SYSPIN Bengali voice model and recordings of the SPIRE
         Lab, Indian Institute of Science, Bengaluru (CC BY 4.0, adapted).
-        Bengali listening is by Erdene-Ochir Tuguldur, for Bengali.AI.
+        Bengali listening is IndicConformer, by AI4Bharat.
       </Copy>
     </Page>
   );

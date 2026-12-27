@@ -58,6 +58,8 @@ Offer a small, removable on-device model only on request. Let users choose a boa
 
 *Scope change, 27 December 2026, asked for by the user.* Firefly should also talk out loud, hands-free, in a natural voice with feeling, in Bengali, English and both mixed, with a Kolkata accent, and understand Bengali in Bengali or English letters. Firefly should understand every board, photo, video, song, letter and recording, remember earlier talks and the feelings people chose, hold emotional conversations and begin them. So it now knows all boards by default once its model is installed. Each board can be kept from it, everything it reads can be seen and corrected, and conversations can be forgotten. It still runs only on the phone, never infers a feeling as fact and never imitates a person. Songs linked to a memory play in Storyview's own player.
 
+*Added 28 December 2026, asked for by the user.* Firefly should answer quickly in text and voice on a mid-range phone, never make the app feel stuck, and hear Bengali accurately.
+
 Suggested starting stack for a new repo is TypeScript, React Native and Expo development builds for mobile, SQLite and private files, native adapters as needed, and Next.js for the public site. Share visual tokens and synthetic fixtures only where useful. Confirm dependency compatibility before installation. Ship no backend dependency for the core app.
 
 ## First working slice

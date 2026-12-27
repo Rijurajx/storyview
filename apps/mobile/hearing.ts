@@ -126,3 +126,6 @@ export function agreed(first: string | null, second: string | null) {
 // The start of the same sound, moved by a second and a half. The cut falls on
 // whole samples and whole base64 groups.
 export const later = (base64: string) => base64.slice(64000);
+// One lone letter is a noise, not a word. “না” is a letter and a vowel sign.
+export const isWord = (text: string) =>
+  (text.normalize("NFC").match(/[\p{L}\p{M}]/gu)?.length ?? 0) > 1;

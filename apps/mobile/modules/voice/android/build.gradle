@@ -13,3 +13,10 @@ android {
   }
   externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
 }
+// LiteRT-LM is built with a newer Kotlin than Expo uses here. Only its plain classes are called.
+kotlin { compilerOptions { freeCompilerArgs.add('-Xskip-metadata-version-check') } }
+dependencies {
+  // Google's engine for the model that talks, and the runtime for the Bengali ears.
+  implementation 'com.google.ai.edge.litertlm:litertlm-android:0.21.0'
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+}

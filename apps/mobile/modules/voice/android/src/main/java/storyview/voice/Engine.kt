@@ -23,6 +23,8 @@ internal object Engine {
   external fun say(mouth: Long, text: String, feelings: Array<String>, doses: DoubleArray, rate: Double, seed: Int, to: Taker): Boolean
   external fun ear(over: Boolean): Long
   external fun hear(ear: Long, pcm: ShortArray): Int
+  external fun still(ear: Long): Int
+  external fun mel(pcm: ShortArray): FloatArray
   external fun level(ear: Long): Double
   external fun heard(ear: Long): ShortArray
   external fun forget(ear: Long)

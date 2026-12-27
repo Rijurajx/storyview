@@ -1,1 +1,1 @@
-{"platforms":["android"],"android":{"modules":["storyview.voice.VoiceModule"]}}
+{"platforms":["android"],"android":{"modules":["storyview.voice.VoiceModule","storyview.voice.MindModule"]}}

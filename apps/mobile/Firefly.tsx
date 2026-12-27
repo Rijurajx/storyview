@@ -30,15 +30,14 @@ import {
 } from "./LocalAI";
 import { deck } from "./deck";
 import { Talk } from "./Talk";
-import { canSay, voice as mouth } from "./voice";
-import { awake, settings as sampling } from "./mind";
+import { canSay, hearsBangla, voice as mouth } from "./voice";
+import { prepare, think } from "./mind";
 import { Page, useHere, useNav } from "./nav";
-import { readAll, transcribe } from "./understand";
+import { canRead, readAll, transcribe } from "./understand";
 import { useReading } from "./useReading";
-import { noBangla } from "./bangla";
+import { inBangla, isBangla, noBangla, startBangla } from "./bangla";
 import {
   careFor,
-  forGemma,
   givesUp,
   inDanger,
   moods,
@@ -78,7 +77,7 @@ export function Firefly({
   const [talking, talkAloud] = useState(false);
   const [waiting, wait] = useState<string | null>(null);
   const [partial, stream] = useState("");
-  const [, refresh] = useState(0);
+  const [tick, refresh] = useState(0);
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const live = useRef(true);
   const first = useMemo(() => {
@@ -101,7 +100,8 @@ export function Firefly({
       .map((t) => ({ user: t.user, reply: t.reply })),
   );
   const mind = mindReady();
-  const known = know.open(db);
+  // Not on every letter typed.
+  const known = useMemo(() => know.open(db), [tick, active]);
   const scope = known
     .filter((m) =>
       subject.kind === "all"
@@ -157,35 +157,32 @@ export function Firefly({
         ),
       closest: (words, told) => know.closest(db, subject, words, told),
       think: (prompt, temperature, check) =>
-        awake(job, false, async (ctx) => {
-          job.status("Thinking…");
-          let raw = "";
-          const result = await ctx.completion(
-            {
-              ...sampling,
-              // Bengali letters take more of its words than English ones.
-              n_predict: mind === "wide" ? 170 : sampling.n_predict,
-              temperature,
-              prompt: mind === "wide" ? forGemma(prompt) : prompt,
-            },
-            (t) => {
-              raw += t.token;
-              // Only whole sentences that pass the check are ever shown.
-              const done = Math.max(
-                ...[".", "!", "?", "।", "。", "？"].map((c) =>
-                  raw.lastIndexOf(c),
-                ),
-              );
-              if (done > 0 && live.current) part(check(raw.slice(0, done + 1)));
-            },
-          );
-          job.check();
-          return (result.text || raw).trim();
+        think(job, prompt, temperature, (raw) => {
+          // Only whole sentences that pass the check are ever shown.
+          if (live.current) part(check(raw));
         }),
     });
     said.current = [...said.current, { user: message, reply }];
     return reply;
   }
+  const [fresh, setFresh] = useState(0);
+  useEffect(() => {
+    setFresh(
+      know.unread(db, scope).filter((x) => mind && canRead(x.kind)).length,
+    );
+  }, [known, status === ""]);
+  const look = () =>
+    void run(
+      async (job) => void (await readAll(db, job, scope, 6)),
+      "Try again, or close other apps to free some memory.",
+    ).finally(() => live.current && void getReady());
+  // Opens the model and reads what was said, while they read or type.
+  const getReady = () =>
+    prepare(
+      mind === "wide" && inBangla({ message: draft || "a", said: said.current })
+        ? startBangla({ said: said.current, mood })
+        : null,
+    );
   function talk(message: string | null) {
     const text = message?.trim() || null;
     if (message !== null && !text) return;
@@ -200,11 +197,10 @@ export function Firefly({
     stream("");
     end();
     void run(async (job) => {
-      const fresh = know.unread(db, scope).length;
-      if (fresh) {
-        // Look at what this conversation is about before saying anything.
-        await readAll(db, job, scope, text ? 2 : 6);
-      }
+      // Beside a memory, it looks at that first. Anywhere else it answers at
+      // once, and offers to look at what is new.
+      if (subject.kind === "memory" && know.unread(db, scope).length)
+        await readAll(db, job, scope, text ? 1 : 2);
       // Its first words come straight from what was kept, never made up.
       const reply = text
         ? await answer(text, job)
@@ -220,6 +216,7 @@ export function Firefly({
         wait(null);
         stream("");
         end();
+        void getReady();
       },
     );
   }
@@ -236,7 +233,7 @@ export function Firefly({
   // What a spoken conversation needs: a voice, and ears for one language.
   const missing = (): Pack[] => [
     ...(canSay() ? [] : (["voice"] as const)),
-    ...(ready("bangla") || ready("ears") ? [] : (["bangla", "ears"] as const)),
+    ...(hearsBangla() || ready("ears") ? [] : (["bangla", "ears"] as const)),
   ];
   function startTalking() {
     if (missing().length)
@@ -276,6 +273,12 @@ export function Firefly({
       live.current = false;
     };
   }, []);
+  // Again once it is clear that they are writing Bengali.
+  const typing = draft.trim() ? (isBangla(draft) ? "bangla" : "yes") : "";
+  useEffect(() => {
+    if (mind && !secret && active && !talking && !recording && !status)
+      void getReady();
+  }, [typing]);
   useEffect(() => {
     if (!active) {
       voice.stop();
@@ -560,6 +563,14 @@ export function Firefly({
               ))}
             {!!voice.notice && <Copy>{voice.notice}</Copy>}
             {!mind && <Models changed={() => refresh((n) => n + 1)} />}
+            {!busy && fresh > 0 && (
+              <Bubble
+                label={`Look at what’s new · ${fresh}`}
+                hint="Firefly looks at photos, videos and recordings it hasn’t seen yet"
+                icon="spark"
+                press={look}
+              />
+            )}
             {!busy && target && last && (
               <Bubble
                 label={"Keep my words in " + target.title}
@@ -606,7 +617,7 @@ export function Firefly({
                 label="Write by speaking"
                 icon="mic"
                 press={() => {
-                  if (!ready("ears") && !ready("bangla"))
+                  if (!ready("ears") && !hearsBangla())
                     return sheet.open(() => (
                       <View style={{ gap: 14 }}>
                         <Models
