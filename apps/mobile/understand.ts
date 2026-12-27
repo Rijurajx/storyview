@@ -1,7 +1,7 @@
 import { File } from "expo-file-system";
 import { createVideoPlayer } from "expo-video";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { native, mindReady, model, ready, type Job } from "./LocalAI";
+import { native, model, ready, sightReady, type Job } from "./LocalAI";
 import {
   agreed,
   describeSound,
@@ -16,26 +16,42 @@ import { awake, settings } from "./mind";
 import type { DB } from "./store";
 
 // Speech to text, two minutes at a time, up to twenty minutes.
-async function hear(chunks: AsyncIterable<string>, job: Job) {
+// What the general model takes Bengali for. It cannot write it down, so the
+// Bengali one listens again.
+const nearBangla = /^(bn|as|ne|pa|or|sa|mr|gu)$/;
+async function hear(chunks: AsyncIterable<string>, job: Job, bangla = false) {
   const { initWhisper } =
     require("whisper.rn/index") as typeof import("../../node_modules/whisper.rn/lib/typescript/index");
-  const whisper = await initWhisper({
-    filePath: model("ears").uri,
-    useGpu: false,
-    useCoreMLIos: false,
-  });
+  const open = () =>
+    initWhisper({
+      filePath: model(inBangla ? "bangla" : "ears").uri,
+      useGpu: false,
+      useCoreMLIos: false,
+    });
+  let inBangla = ready("bangla") && (bangla || !ready("ears"));
+  let whisper = await open();
   const said: string[] = [];
   try {
     for await (const pcm of chunks) {
       job.check();
-      const task = whisper.transcribeData(pcm, {
-        language: "auto",
-        maxThreads: 4,
-      });
-      job.stop = () => void task.stop().catch(() => {});
-      const result = await task.promise;
-      job.stop = undefined;
-      job.check();
+      const listen = async () => {
+        const task = whisper.transcribeData(pcm, {
+          language: inBangla ? "bn" : "auto",
+          maxThreads: 4,
+        });
+        job.stop = () => void task.stop().catch(() => {});
+        const result = await task.promise;
+        job.stop = undefined;
+        job.check();
+        return result;
+      };
+      let result = await listen();
+      if (!inBangla && nearBangla.test(result.language) && ready("bangla")) {
+        inBangla = true;
+        await whisper.release();
+        whisper = await open();
+        result = await listen();
+      }
       if (result.isAborted) throw Error("Stopped");
       const words = heardWords(result.result);
       if (words) said.push(words);
@@ -54,9 +70,9 @@ async function* pieces(uri: string, most: number) {
     if (pcm.length < 5000000) return;
   }
 }
-export async function transcribe(uri: string, job: Job) {
+export async function transcribe(uri: string, job: Job, bangla = false) {
   job.status("Listening on this phone…");
-  const words = await hear(pieces(uri, 1200), job);
+  const words = await hear(pieces(uri, 1200), job, bangla);
   if (!words) throw Error("No words");
   return words;
 }
@@ -194,7 +210,11 @@ const whole = (raw: string) => {
   return end > 20 ? text.slice(0, end + 1) : text;
 };
 export const canRead = (kind: string) =>
-  kind === "voice" ? ready("ears") : kind === "audio" ? true : !!mindReady();
+  kind === "voice"
+    ? ready("ears") || ready("bangla")
+    : kind === "audio"
+      ? true
+      : !!sightReady();
 export async function readPart(
   part: Pick<Unread, "kind" | "path">,
   job: Job,
@@ -247,12 +267,12 @@ export async function readAll(
         await readPart(part, step, thorough),
         part.kind === "audio" && !thorough && ready("ears")
           ? "glance"
-          : mindReady() || "ears",
+          : sightReady() || "ears",
       );
     } catch {
       job.check();
       // Tried and unclear. Asking again is one tap away.
-      keepReading(db, part.id, "", mindReady() || "ears");
+      keepReading(db, part.id, "", sightReady() || "ears");
     }
     done++;
   }

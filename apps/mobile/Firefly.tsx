@@ -20,14 +20,25 @@ import {
 } from "./kit";
 import { Icon } from "./icons";
 import { Capture } from "./Capture";
-import { Models, mindReady, ready, useJob, type Job } from "./LocalAI";
+import {
+  Models,
+  mindReady,
+  ready,
+  useJob,
+  type Job,
+  type Pack,
+} from "./LocalAI";
 import { deck } from "./deck";
+import { Talk } from "./Talk";
+import { canSay, voice as mouth } from "./voice";
 import { awake, settings as sampling } from "./mind";
 import { Page, useHere, useNav } from "./nav";
 import { readAll, transcribe } from "./understand";
 import { useReading } from "./useReading";
+import { noBangla } from "./bangla";
 import {
-  care,
+  careFor,
+  forGemma,
   givesUp,
   inDanger,
   moods,
@@ -64,6 +75,7 @@ export function Firefly({
   const [mood, tone] = useState(() => preferredMood(db, subject));
   const [draft, edit] = useState("");
   const [recording, record] = useState(false);
+  const [talking, talkAloud] = useState(false);
   const [waiting, wait] = useState<string | null>(null);
   const [partial, stream] = useState("");
   const [, refresh] = useState(0);
@@ -121,21 +133,27 @@ export function Firefly({
 
   const end = (animated = true) =>
     setTimeout(() => scroller.current?.scrollToEnd({ animated }), 60);
-  async function answer(message: string, job: Job) {
+  async function answer(
+    message: string,
+    job: Job,
+    // Hears each part of the reply as soon as it has passed the check.
+    part: (text: string) => void = stream,
+  ) {
     const reply = await respond({
       message,
       said: said.current,
       mood,
       names,
       anywhere: subject.kind === "all",
-      full: mind === "full",
-      notes: () =>
+      full: mind !== "light",
+      bangla: mind === "wide",
+      notes: (words) =>
         know.notes(
           db,
           subject,
-          message,
+          words,
           Date.now(),
-          mind === "full" ? 2200 : 1400,
+          mind === "light" ? 1400 : 2200,
         ),
       closest: (words, told) => know.closest(db, subject, words, told),
       think: (prompt, temperature, check) =>
@@ -143,7 +161,13 @@ export function Firefly({
           job.status("Thinking…");
           let raw = "";
           const result = await ctx.completion(
-            { ...sampling, temperature, prompt },
+            {
+              ...sampling,
+              // Bengali letters take more of its words than English ones.
+              n_predict: mind === "wide" ? 170 : sampling.n_predict,
+              temperature,
+              prompt: mind === "wide" ? forGemma(prompt) : prompt,
+            },
             (t) => {
               raw += t.token;
               // Only whole sentences that pass the check are ever shown.
@@ -152,8 +176,7 @@ export function Firefly({
                   raw.lastIndexOf(c),
                 ),
               );
-              if (done > 0 && live.current)
-                stream(check(raw.slice(0, done + 1)));
+              if (done > 0 && live.current) part(check(raw.slice(0, done + 1)));
             },
           );
           job.check();
@@ -169,7 +192,7 @@ export function Firefly({
     voice.stop();
     if (text && inDanger(text)) {
       // Answered by people's words, and never kept or brought up again.
-      setLines((l) => [...l, { user: text, reply: care, care: true }]);
+      setLines((l) => [...l, { user: text, reply: careFor(text), care: true }]);
       edit("");
       return end();
     }
@@ -199,6 +222,38 @@ export function Firefly({
         end();
       },
     );
+  }
+  // One spoken turn. The words are kept like typed ones.
+  async function spokenTurn(text: string, part: (text: string) => void) {
+    let reply: string | null = null;
+    await run(async (job) => {
+      reply = await answer(text, job, part);
+      know.say(db, key, text, reply, Date.now());
+      if (live.current) setLines((l) => [...l, { user: text, reply: reply! }]);
+    }, "Try again, or close other apps to free some memory.");
+    return reply;
+  }
+  // What a spoken conversation needs: a voice, and ears for one language.
+  const missing = (): Pack[] => [
+    ...(canSay() ? [] : (["voice"] as const)),
+    ...(ready("bangla") || ready("ears") ? [] : (["bangla", "ears"] as const)),
+  ];
+  function startTalking() {
+    if (missing().length)
+      return sheet.open(() => (
+        <View style={{ gap: 14 }}>
+          <Title size={26}>Talk out loud</Title>
+          <Copy>
+            Firefly listens, answers in its own voice, and waits for you again.
+            It all happens on this phone. For that it needs a voice, and ears
+            for Bengali or for other languages.
+          </Copy>
+          <Models only={missing()} changed={() => refresh((n) => n + 1)} />
+        </View>
+      ));
+    voice.stop();
+    deck.pause();
+    talkAloud(true);
   }
   useEffect(() => {
     live.current = true;
@@ -299,6 +354,28 @@ export function Firefly({
         </View>
       </View>
     ));
+  if (talking)
+    return (
+      <Talk
+        db={db}
+        mood={mood}
+        // Asking to talk out loud is asking for sound, even while the river is
+        // silenced. The phone’s own volume and silent switch still count.
+        volume={Math.min(1, Math.max(0.3, settings.master / 100))}
+        said={() => said.current}
+        turn={spokenTurn}
+        stop={cancel}
+        care={(text) => {
+          const reply = careFor(text);
+          setLines((l) => [...l, { user: text, reply, care: true }]);
+          return reply;
+        }}
+        close={() => {
+          talkAloud(false);
+          end(false);
+        }}
+      />
+    );
   if (recording)
     return (
       <Page title="Say it as it comes" eyebrow={"For Firefly"}>
@@ -312,7 +389,11 @@ export function Firefly({
           save={async (media) => {
             let ok = false;
             await run(async (job) => {
-              const words = await transcribe(media.source, job);
+              const words = await transcribe(
+                media.source,
+                job,
+                /[\u0980-\u09ff]/.test(said.current.at(-1)?.reply ?? ""),
+              );
               job.check();
               edit([draft, words].filter(Boolean).join(" ").slice(0, 1000));
               ok = true;
@@ -363,15 +444,31 @@ export function Firefly({
       ) : (
         i >= 0 &&
         !settings.muted && (
-          <Bubble
-            label={voice.active === i ? "Stop" : "Listen"}
-            icon={voice.active === i ? "pause" : "play"}
-            inner={{ alignSelf: "flex-start", marginLeft: 22 }}
-            press={() => {
-              deck.pause();
-              void voice.read(i, text, subject.kind, mood);
-            }}
-          />
+          <Row>
+            <Bubble
+              label={voice.active === i ? "Stop" : "Listen"}
+              icon={voice.active === i ? "pause" : "play"}
+              inner={{ alignSelf: "flex-start", marginLeft: 22 }}
+              press={() => {
+                deck.pause();
+                void voice.read(i, text, subject.kind, mood);
+              }}
+            />
+            {text === noBangla && !ready("wide") && (
+              <Bubble
+                kind="solid"
+                label="Add Bengali"
+                press={() =>
+                  sheet.open(() => (
+                    <Models
+                      only={["wide"]}
+                      changed={() => refresh((n) => n + 1)}
+                    />
+                  ))
+                }
+              />
+            )}
+          </Row>
         )
       )}
     </Settle>
@@ -504,24 +601,34 @@ export function Firefly({
           ) : draft.trim() ? (
             <Round label="Send" icon="up" solid press={() => talk(draft)} />
           ) : (
-            <Round
-              label="Speak instead"
-              icon="mic"
-              press={() => {
-                if (!ready("ears"))
-                  return sheet.open(() => (
-                    <View style={{ gap: 14 }}>
-                      <Models
-                        only="ears"
-                        changed={() => refresh((n) => n + 1)}
-                      />
-                    </View>
-                  ));
-                voice.stop();
-                deck.pause();
-                record(true);
-              }}
-            />
+            <>
+              <Round
+                label="Write by speaking"
+                icon="mic"
+                press={() => {
+                  if (!ready("ears") && !ready("bangla"))
+                    return sheet.open(() => (
+                      <View style={{ gap: 14 }}>
+                        <Models
+                          only={["ears", "bangla"]}
+                          changed={() => refresh((n) => n + 1)}
+                        />
+                      </View>
+                    ));
+                  voice.stop();
+                  deck.pause();
+                  record(true);
+                }}
+              />
+              {!!mouth && (
+                <Round
+                  label="Talk out loud with Firefly"
+                  icon="wave"
+                  solid
+                  press={startTalking}
+                />
+              )}
+            </>
           )}
         </View>
       )}

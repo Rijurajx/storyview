@@ -23,3 +23,6 @@ apps/mobile/modules/*/android/.gradle/
 *.pem
 *.key
 speech.bin
+
+apps/mobile/modules/*/android/.cxx/
+downloads/

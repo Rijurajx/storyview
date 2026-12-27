@@ -55,3 +55,19 @@ Confirm each repository's licence and notices before release. Test speech, tones
 ### River scenes, relit · 27 December 2026 · Claude
 
 In apps/web/public/river, dusk.jpg and night.jpg (about 80 and 62 KB) are made from day.jpg. bench-day.jpg, bench-dusk.jpg and bench-night.jpg (about 365, 292 and 201 KB) are made from 2026.jpg. Source: scripts/light.py. The bridge lamps in the bench scene are drawn by the script. The rights notes of the two source pictures apply. This web night.jpg replaces the earlier one. The copy in apps/mobile is unchanged.
+
+### Voice and Bengali models · 27 December 2026 · Claude
+
+Never bundled, downloaded on request, pinned by revision and SHA-256 in LocalAI.tsx.
+
+| File | Source | Bytes | Licence |
+| --- | --- | --- | --- |
+| gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf | unsloth/gemma-4-E2B-it-qat-GGUF @ 66a399f6 | 2620370976 | Apache 2.0 |
+| ggml-bengaliai-whisper-medium-q5_0.bin | winshades/bengaliai-whisper-medium-ggml @ 11cf5cbd | 539257671 | Apache 2.0, original by Erdene-Ochir Tuguldur |
+| backbone-ptq.gguf | Zyphra/ZONOS3-Mini @ 8843977b | 663150624 | Apache 2.0 |
+| zac-keep2.gguf | same | 452325440 | Apache 2.0 |
+| steer.gguf | same | 204960 | Apache 2.0 |
+
+**The voice.** The 192 numbers in firefly.cpp were measured from speech made by the [SYSPIN Bengali female model](https://huggingface.co/codebucketsolutions/bolo-syspin-bengali-female) @ c344ee11 (MIT), trained on the SYSPIN recordings by SPIRE Lab, Indian Institute of Science, Bengaluru (CC BY 4.0). The credit is shown on the models page and must stay there. No recording is in the repo.
+
+**Code in modules/voice.** ggml (MIT, Zyphra fork a05c9922), ZONOS3 decoder (MIT, 9d9dfaae, with changes for phone speed) and whisper.cpp from whisper.rn 0.7.4 (MIT). Texts are in android/src/main/cpp/licenses. Include them before any release.

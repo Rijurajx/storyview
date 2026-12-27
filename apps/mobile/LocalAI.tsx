@@ -2,7 +2,7 @@ import { getDocumentAsync } from "expo-document-picker";
 import { useKeepAwake } from "expo-keep-awake";
 import React, { useEffect, useState, useRef } from "react";
 import { AppState, Text, View } from "react-native";
-import { requireNativeModule } from "expo";
+import { requireNativeModule, requireOptionalNativeModule } from "expo";
 import { DownloadTask, File, Paths } from "expo-file-system";
 import { Alert, Bubble, Card, Copy, Row, Title, useLook } from "./kit";
 export type DeviceSong = {
@@ -65,14 +65,47 @@ const files = {
     190085487,
     "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
   ],
+  wide: [
+    "model-wide.gguf",
+    "unsloth/gemma-4-E2B-it-qat-GGUF/resolve/66a399f68ddd113b06dff02fca9523e55465d11d/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+    2620370976,
+    "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889",
+  ],
+  bangla: [
+    "model-ears-bangla.bin",
+    "winshades/bengaliai-whisper-medium-ggml/resolve/11cf5cbd282e0e46a761093939952f74906ddce1/ggml-bengaliai-whisper-medium-q5_0.bin",
+    539257671,
+    "2c64c7f1e2c8f2417ed1fe5b78c7238933c00a2cdc2ef33e7087a95475256605",
+  ],
+  voiceWords: [
+    "model-voice-words.gguf",
+    "Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/backbone-ptq.gguf",
+    663150624,
+    "66fceb6d73a8c30bde80249e4112bb308380ab7f3384fa11c8e4048115e4ceec",
+  ],
+  voiceSound: [
+    "model-voice-sound.gguf",
+    "Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/zac-keep2.gguf",
+    452325440,
+    "834e5b70b88294afc3c702a478487e0664dcc6b574c16fc6167d72444aabeafd",
+  ],
+  voiceSteer: [
+    "model-voice-steer.gguf",
+    "Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf/steer.gguf",
+    204960,
+    "6e8e3f86e89a09801ce083b9286f43263ec696acfaff72e25aca537aa9efa90c",
+  ],
 } as const;
 type Asset = keyof typeof files;
-export type Mind = "full" | "light";
-export type Pack = Mind | "ears";
+export type Mind = "full" | "light" | "wide";
+export type Pack = Mind | "ears" | "bangla" | "voice";
 const groups: Record<Pack, Asset[]> = {
   full: ["full", "fullEyes"],
   light: ["light", "lightEyes"],
   ears: ["ears"],
+  wide: ["wide"],
+  bangla: ["bangla"],
+  voice: ["voiceWords", "voiceSound", "voiceSteer"],
 };
 const size = (pack: Pack) => groups[pack].reduce((n, k) => n + files[k][2], 0);
 const spoken = (bytes: number) =>
@@ -92,16 +125,34 @@ const about: Record<Pack, [string, string]> = {
     "Listening",
     "Turns voice notes and spoken words into text, in many languages.",
   ],
+  wide: [
+    "Firefly, Bengali and English",
+    "Chats in Bengali as warmly as in English, however you type it, and is the best talker of the three. It has no eyes, so keep one of the others too if you want photos looked at. For phones with 6 GB of memory or more.",
+  ],
+  bangla: [
+    "Listening in Bengali",
+    "Understands spoken Bengali, with English words mixed in. Trained on Bengali voices.",
+  ],
+  voice: [
+    "Firefly’s voice",
+    "A warm, natural voice for talking out loud, in Bengali, English and both at once. For phones with 8 GB of memory or more.",
+  ],
 };
 const local = (name: string) => new File(Paths.document, "prints", name);
 export const model = (k: Asset) => local(files[k][0]);
 const has = (k: Asset) => model(k).size === files[k][2];
 export const ready = (pack: Pack) => groups[pack].every(has);
-export const mindReady = (): Mind | null =>
+// The one that can look at pictures, and the one that talks.
+export const sightReady = (): "full" | "light" | null =>
   ready("full") ? "full" : ready("light") ? "light" : null;
+export const mindReady = (): Mind | null =>
+  ready("wide") ? "wide" : sightReady();
+// Firefly speaks with its own voice only where the phone has the engine for it.
+const speaks = !!requireOptionalNativeModule("Voice");
 export const mindFiles = (m: Mind) => ({
   words: model(m).uri,
-  eyes: model(m === "full" ? "fullEyes" : "lightEyes").uri,
+  eyes:
+    m === "wide" ? null : model(m === "full" ? "fullEyes" : "lightEyes").uri,
 });
 // Phones report a little less memory than is printed on the box.
 export const suggested = (): Mind => {
@@ -228,7 +279,7 @@ export function Models({
   changed,
   only,
 }: {
-  only?: Pack;
+  only?: Pack[];
   changed?: () => void;
 }) {
   const { p } = useLook();
@@ -323,8 +374,15 @@ export function Models({
       </Card>
     );
   const list: Pack[] = only
-    ? [only]
-    : [best, best === "full" ? "light" : "full", "ears"];
+    ? only
+    : [
+        best,
+        best === "full" ? "light" : "full",
+        "wide",
+        "ears",
+        "bangla",
+        ...(speaks ? (["voice"] as const) : []),
+      ];
   return (
     <>
       <Copy>
@@ -356,7 +414,9 @@ export function Models({
                 </Copy>
               ) : (
                 <Bubble
-                  kind={pack === best || pack === "ears" ? "solid" : "soft"}
+                  kind={
+                    only || pack === best || pack === "ears" ? "solid" : "soft"
+                  }
                   label={
                     (waiting ? "Carry on downloading · " : "Download · ") +
                     spoken(size(pack))

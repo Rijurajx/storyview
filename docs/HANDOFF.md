@@ -82,3 +82,9 @@ The website's first and closing scenes now use one picture each in three lights.
 ### Firefly, everyday talk · 27 December 2026 · Claude
 
 On top of 0b7717c, uncommitted. dialogue.ts, knowledge.ts, concepts.ts, mind.ts, Firefly.tsx and tests/firefly.test.mjs changed. character(), conversation() and reminded() are gone. prompt(), respond(), notes() and closest() replace them. No schema or native change. See D43 and the last section of QA.md. Next: the user's verdict on a real phone, then photos on the new path, then languages.
+
+### Voice mode and Bengali · 27 December 2026 · Claude
+
+On top of 5ec3f10, uncommitted. New: apps/mobile/modules/voice, Talk.tsx, voice.ts, saying.ts, bangla.ts, banglish.ts, tests/bangla.test.mjs. Changed: dialogue.ts, Firefly.tsx, LocalAI.tsx, mind.ts, understand.ts, ReadMedia.tsx, useReading.ts, icons.tsx, screens/FireflyModels.tsx. The module is native, so run prebuild and Gradle again. Test release builds: both crashes found here were invisible in type checks and unit tests. See D44–D50 and the last section of QA.md.
+
+**Next, in order.** 1. The user’s phone: download the three packs in the app, then time a Bengali turn and watch heat and memory. 2. A Bengali speaker from Kolkata listens, and reads the written lines in bangla.ts. 3. Earphones, Bluetooth, a call during talk. 4. iOS.

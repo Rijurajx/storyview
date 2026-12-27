@@ -89,3 +89,19 @@ D41 · Android gallery apps are opened directly instead of through the photo pic
 D42 · Day and night were two generated pictures whose horizon, bridge and boat did not match. scripts/light.py now relights one picture instead: it divides out the original light and applies a new sky, water, lamps and moonlight. The alignment is exact, no new artwork is generated, and it can be repeated. The mobile app still uses its earlier pair.
 
 D43 · Supersedes the single long prompt behind D34 and widens D38. The user's phone showed "I don't know what you mean by that" to nearly everything, including the colour of a leaf. Replaying it found three causes: every question was told to answer only from the scrapbook, the check removed any colour or name not kept there, and the models copied their own earlier "I don't know". Now everyday talk uses general knowledge with a very short prompt, and only talk about the person's life reads the scrapbook. Firefly can still reach every open board, but reads the matching pages instead of all of them each time. Where the models were unreliable, it reads the person's own words back, or uses a written line.
+
+### Voice mode and Bengali · 27 December 2026
+
+D44 · The user asked for hands-free talk with a natural, feeling voice in Bengali, English and both mixed, with a Kolkata accent. They suggested VoiceStudio if useful. It was not used: it is a desktop Python program under AGPL, and its default voice weights are for non-commercial use. ZONOS3-Mini has open weights (Apache 2.0) and small C++ code that runs on a phone.
+
+D45 · The user chose the voice from three samples. It is shaped by a licensed Indian Bengali female voice (SYSPIN). No real person is cloned, and the app has no way to add someone’s voice.
+
+D46 · A third mind, Gemma 4 E2B in 4-bit, chosen by the user after a comparison. Both Qwen sizes write broken Bengali. A smaller 2-bit Gemma was also clearly worse. It cannot see, so photos still need one of the Qwen packs.
+
+D47 · Bengali has its own ears, the winning Bengali.AI speech model. Whisper small, used for other languages, often mistakes Bengali for a neighbour or writes nonsense.
+
+D48 · Bengali questions about kept memories go through English. Asked directly in Bengali, the model invented answers about people’s own lives.
+
+D49 · Romanised Bengali is answered in Bengali letters. The voice reads those correctly, and the model’s romanised spelling is poor.
+
+D50 · Voice mode plays sound even while **Silence everything** is on, which is the default for the river and its effects. Asking to talk out loud is asking for sound. The phone’s media volume at zero is still respected, with a note on screen.

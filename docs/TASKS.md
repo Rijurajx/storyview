@@ -39,3 +39,6 @@ Implemented reviewed drafts, optional downloads and file installs, local CPU dia
 
 ### Firefly and music · Claude · 27 December 2026
 05/10: requested by the user. See D34–D41 and the matching section in QA.md. Everyday talk reworked after the user tried it on a phone, see D43. Remaining: real-phone speed and memory, the Google Photos app, Spotify, in-app model download, iOS native run, TalkBack.
+
+### Voice mode and Bengali · Claude · 27 December 2026
+10: requested by the user. Built and passing on an emulator, see D44–D50 and the matching section in QA.md. Partial until tried on a real phone and heard by Bengali speakers. Remaining: earphone interruption, in-app download of the new packs, iOS.

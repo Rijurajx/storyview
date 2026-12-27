@@ -2,8 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { native } from "./LocalAI";
 import { reading } from "./reading";
+import { canSay, say, voice } from "./voice";
 import type { Mood, Subject } from "./dialogue";
 
+const quiet = () => {
+  void native.stopSpeaking().catch(() => {});
+  void voice?.hush().catch(() => {});
+};
 export function useReading(master: number, muted: boolean) {
   const [active, setActive] = useState<number | null>(null);
   const [notice, show] = useState("");
@@ -12,7 +17,7 @@ export function useReading(master: number, muted: boolean) {
     serial.current++;
     setActive(null);
     show("");
-    void native.stopSpeaking().catch(() => {});
+    quiet();
   }
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
@@ -21,7 +26,7 @@ export function useReading(master: number, muted: boolean) {
     return () => {
       listener.remove();
       serial.current++;
-      void native.stopSpeaking().catch(() => {});
+      quiet();
     };
   }, [master, muted]);
   async function read(
@@ -35,9 +40,14 @@ export function useReading(master: number, muted: boolean) {
     const id = ++serial.current;
     setActive(index);
     show("");
-    const result = await native
-      .speak(text, config.volume, config.pace, config.pitch)
-      .catch(() => "unavailable");
+    // The phone’s own voice only fills in where Firefly’s isn’t here.
+    let result: string = canSay()
+      ? await say(text, mood, config.volume)
+      : "failed";
+    if (result === "failed" && serial.current === id)
+      result = await native
+        .speak(text, config.volume, config.pace, config.pitch)
+        .catch(() => "unavailable");
     if (serial.current !== id) return;
     setActive(null);
     if (result === "unavailable")

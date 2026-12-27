@@ -1,4 +1,12 @@
 import type { DB } from "./store.ts";
+import {
+  careHere,
+  inBangla,
+  inDangerHere,
+  isBangla,
+  respondBangla,
+} from "./bangla.ts";
+import { toBangla } from "./banglish.ts";
 import { concepts, digits, english, overlap, words } from "./concepts.ts";
 
 export type Subject = {
@@ -306,13 +314,9 @@ export function tender(message: string, said: string[], full = false) {
 const own = (message: string) =>
   /[\u0900-\u097f]/.test(message)
     ? "मैं आपके साथ हूँ। आराम से, कोई जल्दी नहीं है।"
-    : /[\u0980-\u09ff]/.test(message)
-      ? "আমি আপনার সঙ্গে আছি। কোনো তাড়া নেই।"
-      : /\bmon (bhalo|kharap)/i.test(message)
-        ? "Ami achhi tomar shathe. Ki hoyeche, dhire dhire bolo."
-        : /\b(akela|akeli|udaas|dukhi)\b|\byaad aa/i.test(message)
-          ? "Main yahin hoon, tumhare saath. Aaram se batao, kya hua?"
-          : null;
+    : /\b(akela|akeli|udaas|dukhi)\b|\byaad aa/i.test(message)
+      ? "Main yahin hoon, tumhare saath. Aaram se batao, kya hua?"
+      : null;
 const tongues: [RegExp, string][] = [
   [/[\u3040-\u30ff]/, "Japanese"],
   [/[\uac00-\ud7af]/, "Korean"],
@@ -352,6 +356,13 @@ export function prompt(
     talk(message + tongue(message))
   );
 }
+// Gemma marks turns with other words than Qwen, and has no thinking to skip.
+export const forGemma = (prompt: string) =>
+  prompt
+    .replaceAll("<think>\n\n</think>\n\n", "")
+    .replaceAll("<|im_start|>assistant\n", "<|turn>model\n")
+    .replaceAll("<|im_start|>", "<|turn>")
+    .replaceAll("<|im_end|>", "<turn|>");
 const sentences = (text: string) =>
   (text.match(/[^.!?।。！？؟…]+(?:[.!?।。！？؟…]+["”’»」』)]*|$)/gu) || [])
     .map((s) => s.trim())
@@ -530,7 +541,9 @@ export type Asked = {
   // Whether this talk is about anything, or beside something they opened.
   anywhere: boolean;
   full: boolean;
-  notes: () => string;
+  // Whether the model here speaks Bengali.
+  bangla?: boolean;
+  notes: (message: string) => string;
   closest: (message: string | null, told: string[]) => string | null;
   // Runs the model. Partial text is checked before it is shown.
   think: (
@@ -546,6 +559,7 @@ const asides = [
 ];
 export async function respond(a: Asked): Promise<string> {
   const { message } = a;
+  if (inBangla(a)) return respondBangla(a, respond);
   const byHand = written(a);
   if (byHand) return byHand;
   // Asked the same thing again, it starts afresh instead of avoiding its answer.
@@ -576,7 +590,7 @@ export async function respond(a: Asked): Promise<string> {
   const notes = cue.open
     ? ""
     : [
-        a.notes(),
+        a.notes(message),
         ...(told.length
           ? ["They told you:", ...told.map((u) => `- “${clean(u, 200)}”`)]
           : []),
@@ -623,7 +637,13 @@ export async function respond(a: Asked): Promise<string> {
 // not by the model, in the ten languages the reply check covers.
 const danger =
   /\b(kill(ing)? myself|end(ing)? (my life|it all)|suicid\w*|want to die|wanna die|don.?t want to (live|be alive|wake up)|better off (dead|without me)|hurt(ing)? myself|self.?harm|cut(ting)? myself|quiero morir|matarme|suicid(arme|io)|no quiero vivir|me suicider|envie de mourir|veux mourir|en finir avec la vie|umbringen|sterben will|will (nicht mehr leben|sterben)|selbstmord|quero morrer|me matar|suicídio|voglio morire|uccidermi|suicidio)\b|आत्महत्या|मरना चाहत|जीना नहीं चाहत|খুদকুশি|আত্মহত্যা|মরে যেতে চাই|বাঁচতে চাই না|自杀|自殺|不想活|想死|死にたい|消えたい/iu;
-export const inDanger = (text: string) => danger.test(text.normalize("NFC"));
+export function inDanger(text: string) {
+  const said = text.normalize("NFC");
+  return [said, toBangla(said)].some(
+    (t) => danger.test(t) || inDangerHere.test(t),
+  );
+}
+export const careFor = (text: string) => (isBangla(text) ? careHere : care);
 export const care =
   "Thank you for telling me. That sounds like so much to carry, and I’m really glad you said it out loud. I’m only an AI, so I can’t keep you safe the way a person can. If you might hurt yourself, please call your local emergency number now, or go to someone who can stay with you. A trained listener can talk with you too, for free, at any hour in many places. You don’t have to explain it well. You only have to reach out.";
 

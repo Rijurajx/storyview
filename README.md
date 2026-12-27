@@ -105,10 +105,18 @@ Use a native build. The local module in apps/mobile/modules/keepsake must stay i
 4. **⋯ → What Firefly knows here** shows the pages it looks at. It reads them only when a message is about your own life. Everyday chat is answered without the scrapbook. Open an attachment's details to correct what it saw or heard. **Keep it from Firefly** on a board makes that board private.
 5. Conversations are kept on the phone until you choose **Forget**. They are not in backups. Firefly can be wrong, and says it is an AI. The light size is weakest on facts, languages other than English, and long talks.
 
+### Talking out loud, in Bengali and English (Android)
+
+Voice mode needs three downloads from the same page: **Firefly’s voice** (1.1 GB), a mind, and ears. For Bengali choose **Firefly, Bengali and English** (2.6 GB) and **Listening in Bengali** (539 MB). For English alone, any mind and **Listening** will do. A phone with 8 GB of memory is advised.
+
+Tap the round wave button beside the message box. Firefly listens, answers aloud, and listens again until you press **End**. Tap the circle to interrupt, or simply speak if you wear earphones. Choose **বাংলা + English**, **English** or **Other** at the bottom. The microphone goes off after a long silence and when you leave the app. No sound is saved, but the words join the conversation. Typed Bengali works in Bengali letters and in English letters (“ami khub klanto”), and is answered in Bengali letters.
+
+The speech engine is C++ in apps/mobile/modules/voice and is built by Gradle with NDK 27.1.12297006 and CMake, for ARM64 only. Its tests on a computer or a connected phone are android/src/main/cpp/check/try.cpp and hear.cpp, built by adding `-DTRY=` and `-DHEAR=` with their full paths to CMake.
+
 ## Songs and the player
 
 **＋ → Music** lists the music on the phone (Android asks for audio access) or opens Files. A memory, photo or board can also carry a song: **Give it a song**, then pick a file or paste a link. Files play in Storyview's own player, with a small bar above the tabs, and continue in the background and on the lock screen. YouTube and Spotify links play in the same page through each service's official embedded player, only after you press play, and stop when the page closes. Other links open their own app.
 
 ## Listening to Firefly
 
-Open **Settings**, turn off **Silence everything** and set the overall volume above zero. **Hear a voice** reads a sample sentence. In chat, use **Listen to reply** and **Stop reading**. This sends just the chosen reply to the installed system speech service. Android requires a preinstalled default engine with an offline voice for the device language. iOS requires an installed Apple voice for the current speech language. Missing or incompatible voices leave text usable. Nothing is read automatically. Full native builds are required.
+Open **Settings**, turn off **Silence everything** and set the overall volume above zero. **Hear a voice** reads a sample sentence. In chat, use **Listen to reply** and **Stop reading**. When Firefly’s voice is downloaded it reads the reply. Otherwise the chosen reply goes to the installed system speech service. Android requires a preinstalled default engine with an offline voice for the device language. iOS requires an installed Apple voice for the current speech language. Missing or incompatible voices leave text usable. Nothing is read automatically. Full native builds are required.

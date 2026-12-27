@@ -1,6 +1,12 @@
 import { AppState } from "react-native";
 import type { LlamaContext } from "llama.rn";
-import { mindFiles, mindReady, type Job, type Mind } from "./LocalAI";
+import {
+  mindFiles,
+  mindReady,
+  sightReady,
+  type Job,
+  type Mind,
+} from "./LocalAI";
 
 // One open model at a time. It stays open while someone is talking, because
 // opening it takes longer than answering, and closes soon after they stop.
@@ -23,7 +29,7 @@ export async function awake<T>(
   eyes: boolean,
   work: (ctx: LlamaContext) => Promise<T>,
 ) {
-  const mind = mindReady();
+  const mind = eyes ? sightReady() : mindReady();
   if (!mind) throw Error("No model");
   clearTimeout(timer);
   if (held && held.mind !== mind) await rest();
@@ -51,7 +57,7 @@ export async function awake<T>(
       job.status("Opening its eyes…");
       if (
         !(await now.ctx.initMultimodal({
-          path: files.eyes,
+          path: files.eyes!,
           use_gpu: false,
           image_max_tokens: 260,
         }))
@@ -75,5 +81,5 @@ export const settings = {
   top_p: 0.9,
   penalty_repeat: 1.05,
   penalty_last_n: 256,
-  stop: ["<|im_end|>", "<|im_start|>", "<|endoftext|>"],
+  stop: ["<|im_end|>", "<|im_start|>", "<|endoftext|>", "<turn|>", "<|turn>"],
 };

@@ -141,3 +141,25 @@ The user's own ten messages were replayed on both pinned models, first with the 
 **Known limits.** Wrong facts said with confidence, more often on light. Paper-folding steps are wrong on both. Hindi and romanised Hindi or Bengali are poor on light and mixed on full. Now and then an odd or self-contradicting line. Whether a message is about the person's life is decided by word patterns, so some will be sorted wrongly.
 
 **Not tested.** A real phone, reading photos after this change, and other languages by a speaker.
+
+## Voice mode and Bengali · 27 December 2026 · Claude
+
+`npm run check` clean, `npm test` 47/47, ARM64 release built (80,361,890 bytes). Android 14 AOSP emulator, 8 GB, release build. Speech was made by the voice model and fed into the emulator’s microphone; the phone’s own sound was recorded in one run. The ten pinned downloads were checked for address and size. The three new packs were copied in, not downloaded by the app.
+
+**Passed on the emulator**
+- Bengali, Bengali with English words, and English questions by voice: understood, answered aloud, then listening again. Speech began about 2 to 3 seconds after the turn ended. [Speaking](evidence/firefly-voice.png), [at night](evidence/firefly-voice-night.png).
+- The recorded reply was given to the Bengali speech model, which wrote back the same sentence as on screen.
+- Tapping to interrupt, silence switching the microphone off, media volume at zero, End, and leaving the app while it speaks (sound stopped within about a second).
+- “I don’t want to live” in Bengali: the written reply was spoken in full (about 31 s), with the helpline button in view and no return to listening.
+- Romanised Bengali typed in chat, **Listen** with the new voice, dark theme, and the download page when packs are missing.
+
+**Found and fixed by this run.** Two crashes at the first spoken word, both only in the release build or on a device: a callback renamed by the release build, and a bad buffer size. A playback error now falls back instead of closing the app. Voice mode was also silent under the default mute, and the helpline button could sit below the fold.
+
+**Measured off the phone screen**
+- 54 real recordings of Bengali speakers from India (OpenSLR 37, not in the repo): the turn detector kept 52 to 54 of them whole and never started on noise alone. Speaking over Firefly was caught in 50 of 54.
+- Voice clarity, by reading it back with the Bengali speech model: 0, 0, 2 and 8% wrong letters on four sentences.
+- On an ARM64 emulator on an M5 Mac, making speech takes about 0.17 s per second of sound. A real phone will be slower.
+
+**Known limits.** About 4 GB of memory in use while talking. English words in Bengali speech are written in Bengali letters. Bengali transcripts have no punctuation. Long or noisy turns are heard less well. The reply check in Bengali compares numbers, not every meaning.
+
+**Not tested.** A real phone (speed, heat, memory), a real microphone in a room, earphones and Bluetooth, a phone call during talk, whether it sounds natural and like Kolkata to a Bengali listener, a native speaker’s reading of the written lines, the in-app download of the new packs, the older Qwen packs in this build, TalkBack, and iOS, which has no voice mode.

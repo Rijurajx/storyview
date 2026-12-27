@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Bubble, Card, Copy, Field, Row, Title, toast } from "./kit";
-import { Models, mindReady, useJob } from "./LocalAI";
+import { Models, sightReady, useJob } from "./LocalAI";
 import { canRead, readPart } from "./understand";
 import { keepReading, readingOf } from "./knowledge";
 import { useNav } from "./nav";
@@ -37,7 +37,7 @@ export function ReadMedia({
     void run(async (job) => {
       const seen = await readPart(part, job);
       job.check();
-      keepReading(db, part.id, seen, mindReady() || "ears");
+      keepReading(db, part.id, seen, sightReady() || "ears");
       edit(seen);
       tryOnce(true);
     }, "It couldn’t make this one out. You can write a caption instead.");
@@ -45,7 +45,7 @@ export function ReadMedia({
   if (need && !canRead(part.kind))
     return (
       <Models
-        only={part.kind === "voice" ? "ears" : undefined}
+        only={part.kind === "voice" ? ["ears", "bangla"] : undefined}
         changed={() => refresh((n) => n + 1)}
       />
     );
